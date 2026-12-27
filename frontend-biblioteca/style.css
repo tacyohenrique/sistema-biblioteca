@@ -185,8 +185,11 @@ textarea {
   margin-bottom: 5px;
   font-size: 14px;
 }
-.nav-item:first-letter {
+.nav-icone {
+  width: 20px;
   font-size: 18px;
+  line-height: 1;
+  text-align: center;
 }
 .nav-item:hover {
   background: #f1f6fd;
@@ -576,21 +579,31 @@ textarea {
 }
 @media (max-width: 1000px) {
   .sidebar {
-    width: 76px;
+    width: 112px;
+    padding: 20px 8px;
   }
-  .side-logo div,
-  .nav-item span {
+  .side-logo div {
     display: none;
   }
   .side-logo {
-    padding: 0 3px 28px;
+    justify-content: center;
+    padding: 0 3px 20px;
   }
   .side-logo img {
     width: 62px;
   }
+  .nav-item {
+    flex-direction: column;
+    justify-content: center;
+    gap: 4px;
+    min-height: 56px;
+    padding: 8px 4px;
+    font-size: 12px;
+    text-align: center;
+  }
   .main {
-    margin-left: 76px;
-    width: calc(100% - 76px);
+    margin-left: 112px;
+    width: calc(100% - 112px);
     padding: 0 24px;
   }
   .book-grid {
@@ -601,6 +614,62 @@ textarea {
   }
 }
 @media (max-width: 700px) {
+  .app {
+    flex-direction: column;
+  }
+  .sidebar {
+    position: static;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    padding: 6px 15px;
+    border-right: 0;
+    border-bottom: 1px solid #e5ebf3;
+  }
+  .side-logo {
+    padding: 0;
+    border-bottom: 0;
+  }
+  .sidebar-bottom {
+    display: flex;
+    gap: 4px;
+    margin: 0;
+  }
+  .sidebar-bottom .nav-item {
+    flex-direction: row;
+    min-width: 44px;
+    min-height: 44px;
+    margin: 0;
+    padding: 0 10px;
+    font-size: 13px;
+  }
+  .sidebar nav {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 5;
+    display: flex;
+    padding: 4px 4px calc(4px + env(safe-area-inset-bottom));
+    border-top: 1px solid #e5ebf3;
+    background: #fff;
+  }
+  .sidebar nav .nav-item {
+    flex: 1 1 auto;
+    width: auto;
+    min-height: 52px;
+    margin: 0;
+    padding: 4px;
+  }
+  .main {
+    margin-left: 0;
+    width: 100%;
+    padding: 0 20px 96px;
+  }
+  .toast {
+    right: 15px;
+    bottom: 84px;
+    left: 15px;
+  }
   .topbar {
     height: auto;
     padding: 20px 0;
@@ -633,20 +702,13 @@ textarea {
 }
 @media (max-width: 480px) {
   .main {
-    padding: 0 15px;
+    padding: 0 15px 96px;
   }
   .book-grid {
     grid-template-columns: minmax(0, 1fr);
   }
   .stats {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .sidebar {
-    width: 62px;
-  }
-  .main {
-    margin-left: 62px;
-    width: calc(100% - 62px);
   }
 }
 
@@ -705,9 +767,6 @@ textarea {
   opacity: 0.6;
   cursor: not-allowed;
   transform: none;
-}
-.nav-item {
-  white-space: nowrap;
 }
 .aviso {
   display: flex;

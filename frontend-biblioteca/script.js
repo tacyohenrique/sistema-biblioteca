@@ -316,7 +316,11 @@ function showPage(page) {
   }
   $$(".page").forEach((section) => section.classList.add("hidden"));
   $(`#page-${page}`).classList.remove("hidden");
-  $$(".nav-item[data-page]").forEach((item) => item.classList.toggle("active", item.dataset.page === page));
+  $$(".nav-item[data-page]").forEach((item) => {
+    item.classList.toggle("active", item.dataset.page === page);
+    if (item.dataset.page === page) item.setAttribute("aria-current", "page");
+    else item.removeAttribute("aria-current");
+  });
   const titles = { dashboard: "Visão geral", catalogo: "Catálogo de livros", livros: "Cadastrar livro", alunos: "Alunos", emprestimos: "Empréstimos", ajuda: "Ajuda" };
   $("#pageTitle").textContent = titles[page] || "Biblioteca";
   if (page === "catalogo") renderBooks(filterBooks());
