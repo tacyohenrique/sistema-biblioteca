@@ -699,3 +699,22 @@ textarea {
 .nav-item {
   white-space: nowrap;
 }
+.aviso {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-bottom: 20px;
+  padding: 12px 16px;
+  border: 1px solid #f0d28a;
+  border-radius: 12px;
+  background: #fff8e6;
+  color: #6b4700;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.text-btn.full {
+  min-height: 44px;
+  margin-top: 10px;
+}

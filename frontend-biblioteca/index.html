@@ -20,6 +20,7 @@
       </div>
       <h1>Bem-vindo</h1>
       <p>Entre com suas credenciais para acessar o catálogo da biblioteca.</p>
+      <div id="avisoLogin" class="aviso hidden" role="alert"></div>
       <form id="loginForm">
         <label>E-mail
           <input id="loginEmail" type="email" placeholder="seu@email.com" required>
@@ -33,6 +34,15 @@
         <button class="primary-btn full" type="submit">Entrar</button>
       </form>
       <small>Use um usuário cadastrado na API.</small>
+    </div>
+  </section>
+
+  <section id="semServidor" class="login-screen hidden">
+    <div class="login-card" role="alert">
+      <h1>O servidor não respondeu</h1>
+      <p>Você continua conectado. Assim que ele voltar, é só tentar de novo.</p>
+      <button id="semServidorTentar" class="primary-btn full" type="button">Tentar de novo</button>
+      <button id="semServidorSair" class="text-btn full" type="button">Sair da conta</button>
     </div>
   </section>
 
@@ -66,6 +76,11 @@
           <div><strong id="userEmail">Usuário</strong><span id="userRole">Administrador</span></div>
         </div>
       </header>
+
+      <div id="avisoServidor" class="aviso hidden" role="alert">
+        <span id="avisoServidorTexto"></span>
+        <button id="avisoServidorTentar" class="text-btn" type="button">Tentar de novo</button>
+      </div>
 
       <section id="page-dashboard" class="page">
         <div class="hero">
