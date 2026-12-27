@@ -60,7 +60,9 @@ const context = {
       API_URL: "http://localhost:8000"
     },
 
-    toastTimer: null
+    toastTimer: null,
+
+    addEventListener() {}
   },
 
   document,

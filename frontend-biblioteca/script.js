@@ -5,6 +5,11 @@ let students = [];
 let loans = [];
 let currentUser = null;
 
+// Muda a cada saída. Resposta pedida por uma sessão anterior é descartada.
+let sessao = 0;
+
+class SessaoEncerrada extends Error {}
+
 const $ = (selector) => document.querySelector(selector);
 const $$ = (selector) => document.querySelectorAll(selector);
 
@@ -27,9 +32,11 @@ const api = async (endpoint, options = {}) => {
   if (!(options.body instanceof URLSearchParams)) headers["Content-Type"] = headers["Content-Type"] || "application/json";
   Object.assign(headers, authHeaders());
 
+  const minhaSessao = sessao;
   try {
     const response = await fetch(`${API_URL}${endpoint}`, { ...options, headers });
     const data = await response.json().catch(() => ({}));
+    if (minhaSessao !== sessao) throw new SessaoEncerrada();
     if (!response.ok) {
       const detail = data.detail || data.mensagem || "Não foi possível concluir a operação.";
       const message = Array.isArray(detail) ? detail.map((x) => x.msg).join("; ") : detail;
@@ -37,10 +44,16 @@ const api = async (endpoint, options = {}) => {
     }
     return data;
   } catch (error) {
+    if (minhaSessao !== sessao) throw new SessaoEncerrada();
     if (error instanceof TypeError) throw new Error("Não foi possível conectar ao backend. Verifique se o container da API está rodando.");
     throw error;
   }
 };
+
+function avisarErro(error) {
+  if (error instanceof SessaoEncerrada) return;
+  toast(error.message, "error");
+}
 
 function initials(text = "") {
   return text.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0].toUpperCase()).join("");
@@ -153,11 +166,15 @@ async function loadStudents() {
 }
 
 async function loadLoans() {
-  loans = await api(currentUser?.perfil === "LEITOR" ? "/emprestimos/me" : "/emprestimos");
-  const exemplars = await Promise.all(books.map((book) => api(`/livros/${book.id}/exemplares`).catch(() => [])));
+  const acervo = books;
+  const data = await api(currentUser?.perfil === "LEITOR" ? "/emprestimos/me" : "/emprestimos");
+  const exemplars = await Promise.all(acervo.map((book) => api(`/livros/${book.id}/exemplares`).catch((error) => {
+    if (error instanceof SessaoEncerrada) throw error;
+    return [];
+  })));
   const exemplarToBook = new Map();
-  exemplars.forEach((items, index) => items.forEach((item) => exemplarToBook.set(item.id, books[index].id)));
-  loans = loans.map((loan) => ({ ...loan, _livroId: exemplarToBook.get(loan.exemplar_id) }));
+  exemplars.forEach((items, index) => items.forEach((item) => exemplarToBook.set(item.id, acervo[index].id)));
+  loans = data.map((loan) => ({ ...loan, _livroId: exemplarToBook.get(loan.exemplar_id) }));
   renderLoans();
 }
 
@@ -205,7 +222,7 @@ async function registerLoan(bookId) {
     $("#bookModal").classList.add("hidden");
     toast("Empréstimo registrado com sucesso!", "success");
     await refreshData();
-  } catch (error) { toast(error.message, "error"); }
+  } catch (error) { avisarErro(error); }
 }
 
 async function returnLoan(id) {
@@ -213,7 +230,7 @@ async function returnLoan(id) {
     await api(`/emprestimos/${id}/devolver`, { method: "POST" });
     toast("Livro devolvido com sucesso!", "success");
     await refreshData();
-  } catch (error) { toast(error.message, "error"); }
+  } catch (error) { avisarErro(error); }
 }
 
 function showPage(page) {
@@ -229,6 +246,34 @@ function showPage(page) {
   if (page === "catalogo") renderBooks(filterBooks());
   if (page === "alunos") renderStudents();
   if (page === "emprestimos") renderLoans();
+}
+
+function limparDados() {
+  books = [];
+  students = [];
+  loans = [];
+  currentUser = null;
+  $$("#app form").forEach((form) => form.reset());
+  $("#searchInput").value = "";
+  $("#categoryFilter").value = "";
+  $("#bookModal").classList.add("hidden");
+  $("#modalContent").innerHTML = "";
+  ["#statBooks", "#statAvailable", "#statStudents", "#statLoans"].forEach((id) => { $(id).textContent = "0"; });
+  $("#userEmail").textContent = "";
+  $("#userRole").textContent = "";
+  $("#toast").classList.remove("show");
+  renderBooks();
+  renderStudents();
+  renderLoans();
+}
+
+function encerrarSessao() {
+  sessao += 1;
+  localStorage.removeItem("bibliotecaToken");
+  limparDados();
+  $("#app").classList.add("hidden");
+  $("#loginScreen").classList.remove("hidden");
+  $("#loginForm").reset();
 }
 
 async function handleLogin(event) {
@@ -249,13 +294,15 @@ async function handleLogin(event) {
     $("#app").classList.remove("hidden");
     await refreshData();
     toast("Login realizado com sucesso!", "success");
-  } catch (error) { toast(error.message, "error"); }
+  } catch (error) { avisarErro(error); }
   finally { submit.disabled = false; submit.textContent = "Entrar"; }
 }
 
 $("#loginForm").addEventListener("submit", handleLogin);
 $("#togglePassword").onclick = () => { const password = $("#loginPassword"); password.type = password.type === "password" ? "text" : "password"; $("#togglePassword").textContent = password.type === "password" ? "Mostrar" : "Ocultar"; };
-$("#logoutBtn").onclick = () => { localStorage.removeItem("bibliotecaToken"); currentUser = null; $("#app").classList.add("hidden"); $("#loginScreen").classList.remove("hidden"); $("#loginPassword").value = ""; };
+$("#logoutBtn").onclick = () => encerrarSessao();
+// Outra aba trocou de conta ou saiu: esta não pode continuar com os dados antigos na tela.
+window.addEventListener("storage", (event) => { if (event.key === "bibliotecaToken" || event.key === null) window.location.reload(); });
 $$("[data-page]").forEach((button) => button.addEventListener("click", () => showPage(button.dataset.page)));
 $$("[data-page-jump]").forEach((button) => button.addEventListener("click", () => showPage(button.dataset.pageJump)));
 $("#searchInput").addEventListener("input", () => renderBooks(filterBooks()));
@@ -272,7 +319,7 @@ $("#bookForm").addEventListener("submit", async (event) => {
     const book = await api("/livros", { method: "POST", body: JSON.stringify({ titulo: $("#bookTitle").value.trim(), autor: $("#bookAuthor").value.trim(), categoria_id: category.id }) });
     for (let i = 1; i <= quantity; i++) await api(`/livros/${book.id}/exemplares`, { method: "POST", body: JSON.stringify({ tombo: `L${book.id}-${String(i).padStart(3, "0")}` }) });
     event.target.reset(); $("#bookQty").value = 1; toast("Livro e exemplares cadastrados com sucesso!", "success"); await refreshData(); showPage("catalogo");
-  } catch (error) { toast(error.message, "error"); }
+  } catch (error) { avisarErro(error); }
 });
 
 $("#studentForm").addEventListener("submit", async (event) => {
@@ -280,7 +327,7 @@ $("#studentForm").addEventListener("submit", async (event) => {
   const payload = { nome: $("#studentName").value.trim(), email: $("#studentEmail").value.trim(), senha: $("#studentPassword").value, perfil: "LEITOR" };
   if (payload.senha.length < 6) return toast("A senha do aluno deve ter pelo menos 6 caracteres.", "error");
   try { await api("/usuarios", { method: "POST", body: JSON.stringify(payload) }); event.target.reset(); toast("Aluno cadastrado com sucesso!", "success"); await refreshData(); }
-  catch (error) { toast(error.message, "error"); }
+  catch (error) { avisarErro(error); }
 });
 
 $("#closeModal").onclick = () => $("#bookModal").classList.add("hidden");
@@ -292,7 +339,8 @@ async function initialize() {
     await loadCurrentUser();
     $("#loginScreen").classList.add("hidden"); $("#app").classList.remove("hidden"); await refreshData();
   } catch (error) {
-    localStorage.removeItem("bibliotecaToken"); $("#app").classList.add("hidden"); $("#loginScreen").classList.remove("hidden"); toast("Sua sessão expirou. Faça login novamente.", "error");
+    if (error instanceof SessaoEncerrada) return;
+    encerrarSessao(); toast("Sua sessão expirou. Faça login novamente.", "error");
   }
 }
 
