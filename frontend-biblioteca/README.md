@@ -1,68 +1,26 @@
-# Frontend — Sistema de Biblioteca
+# Tela da biblioteca
 
-Frontend estático (HTML/CSS/JavaScript), separado do backend Node.js.
+HTML, CSS e JavaScript, sem etapa de build. Para ligar o sistema, siga o [README da raiz](../README.md).
 
-## Estrutura
+| Arquivo | O que faz |
+| --- | --- |
+| `index.html` | Páginas, menu e janela do livro |
+| `style.css` | Visual, do celular ao computador |
+| `script.js` | Entrada, catálogo, cadastros e empréstimos |
+| `config.js` | Endereço da API. O padrão é `/api`, que o Nginx repassa para o FastAPI |
+| `tests/` | Testes com Vitest e jsdom |
 
-- `index.html` — interface
-- `style.css` — estilos
-- `script.js` — lógica e chamadas à API
-- `config.js` — endereço do backend
-- `assets/` — imagens
-- `Dockerfile` — imagem Nginx para servir o frontend
-- `docker-compose.yml` — execução local do container
+## Testes
 
-## GitHub
+Com Node.js 24:
 
-Este diretório pode ser colocado em um repositório separado, por exemplo:
-
-`biblioteca-frontend`
-
-Não há `package.json` porque este frontend não precisa de Node.js para ser servido. O container usa Nginx.
-
-## Backend em outro PC
-
-Edite `config.js` e informe o endereço acessível do backend:
-
-```js
-window.APP_CONFIG = {
-  API_URL: "http://IP_DO_BACKEND:3000/api"
-};
+```bash
+npm ci
+npm test
 ```
 
-Exemplo:
+Os testes abrem o `index.html` de verdade e usam uma API de mentira (`tests/tela.js`). Não precisam de Docker nem de banco.
 
-```js
-window.APP_CONFIG = {
-  API_URL: "http://192.168.1.50:3000/api"
-};
-```
+## Arquivos antigos
 
-O backend precisa aceitar requisições CORS e a porta 3000 precisa estar acessível a partir do PC que roda o frontend.
-
-## Docker
-
-```powershell
-docker build -t biblioteca-frontend .
-docker run -d --name biblioteca-frontend -p 8080:80 biblioteca-frontend
-```
-
-Acesse:
-
-`http://localhost:8080`
-
-## Arquitetura planejada
-
-PC 1:
-
-`Docker -> Nginx -> Frontend`
-
-PC 2:
-
-`Docker -> Node.js -> Backend/API`
-
-Terraform pode ser usado para provisionar a infraestrutura e recursos necessários, enquanto Ansible pode configurar os PCs/servidores e fazer o deploy. O frontend não precisa compartilhar o mesmo computador do backend.
-
-
-## Integração
-Este frontend está configurado para consumir a API em `http://localhost:8000`.
+`Dockerfile`, `docker-compose.yml` e `nginx/default.conf` são de quando a tela tinha um container só dela. Só o Terraform antigo ainda usa. A imagem atual sai do `Dockerfile` da raiz.
