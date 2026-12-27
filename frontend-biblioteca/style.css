@@ -718,3 +718,48 @@ textarea {
   min-height: 44px;
   margin-top: 10px;
 }
+.so-leitor {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.linha {
+  display: block;
+  height: 14px;
+  margin-bottom: 10px;
+  border-radius: 6px;
+  background: #e3eaf4;
+  animation: carregando 1.2s ease-in-out infinite alternate;
+}
+.linha.curta {
+  width: 60%;
+}
+.linha.numero {
+  width: 44px;
+  height: 27px;
+  margin: 0;
+}
+.esqueleto {
+  pointer-events: none;
+}
+.empty-state .primary-btn {
+  margin-top: 6px;
+}
+.book-grid .empty-state {
+  grid-column: 1 / -1;
+}
+@keyframes carregando {
+  to {
+    opacity: 0.45;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

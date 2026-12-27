@@ -5,6 +5,10 @@ let students = [];
 let loans = [];
 let currentUser = null;
 
+// Cada parte da tela: "carregando", "pronto" ou "erro".
+const partes = { livros: "carregando", alunos: "carregando", emprestimos: "carregando", numeros: "carregando" };
+let numeros = {};
+
 // Muda a cada saída. Resposta pedida por uma sessão anterior é descartada.
 let sessao = 0;
 
@@ -88,19 +92,37 @@ function normalizeBook(book) {
   };
 }
 
+const plural = (total, um, varios) => `${total} ${total === 1 ? um : varios}`;
+const disponiveis = (book) => plural(book.available, "disponível", "disponíveis");
+
 function bookCard(book) {
   const available = book.available > 0;
   return `<article class="book-card" data-id="${book.id}">
     <div class="book-cover">${initials(book.title)}</div>
     <h4 title="${escapeHtml(book.title)}">${escapeHtml(book.title)}</h4>
     <p>${escapeHtml(book.author)} · ${escapeHtml(book.category)}</p>
-    <span class="badge ${available ? "available" : "unavailable"}">${available ? `${book.available} disponível(is)` : "Indisponível"}</span>
+    <span class="badge ${available ? "available" : "unavailable"}">${available ? disponiveis(book) : "Indisponível"}</span>
   </article>`;
 }
 
+const mensagem = (titulo, texto = "", acao = "") => `<div class="form-card empty-state"><strong>${titulo}</strong>${texto ? `<p>${texto}</p>` : ""}${acao}</div>`;
+
+// O que mostrar no lugar dos livros quando não há livro para mostrar.
+function semLivros() {
+  if (partes.livros === "carregando") {
+    const cartao = `<div class="book-card esqueleto" aria-hidden="true"><div class="book-cover"></div><span class="linha"></span><span class="linha curta"></span></div>`;
+    return `<span class="so-leitor">Carregando livros…</span>${cartao.repeat(4)}`;
+  }
+  if (partes.livros === "erro") return mensagem("Não foi possível carregar os livros.", "Tente de novo no aviso do alto da página.");
+  if (currentUser?.perfil === "LEITOR") return mensagem("A biblioteca ainda não tem livros cadastrados.", "Assim que a equipe cadastrar o acervo, ele aparece aqui.");
+  return mensagem("Nenhum livro cadastrado ainda.", "Comece pelo primeiro título do acervo.", `<button class="primary-btn small" type="button" data-cadastrar>Cadastrar livro</button>`);
+}
+
 function renderBooks(list = books) {
-  $("#catalogGrid").innerHTML = list.length ? list.map(bookCard).join("") : `<div class="form-card empty-state"><strong>Nenhum livro encontrado.</strong><p>Tente outro título, autor ou categoria.</p></div>`;
-  $("#featuredBooks").innerHTML = books.slice(0, 4).map(bookCard).join("");
+  const vazio = books.length ? mensagem("Nenhum livro encontrado.", "Tente outro título, autor ou categoria.") : semLivros();
+  $("#catalogGrid").innerHTML = list.length ? list.map(bookCard).join("") : vazio;
+  $("#featuredBooks").innerHTML = books.length ? books.slice(0, 4).map(bookCard).join("") : semLivros();
+  $$("[data-cadastrar]").forEach((button) => button.addEventListener("click", () => showPage("livros")));
   $$(".book-card").forEach((card) => card.addEventListener("click", () => openBook(Number(card.dataset.id))));
 
   const categories = [...new Set(books.map((book) => book.category))].sort((a, b) => a.localeCompare(b));
@@ -118,7 +140,16 @@ function filterBooks() {
   });
 }
 
+function aviso(parte, nome) {
+  if (partes[parte] === "pronto") return "";
+  return partes[parte] === "erro" ? `<p>Não foi possível carregar ${nome}.</p>` : `<p>Carregando ${nome}…</p>`;
+}
+
 function renderStudents() {
+  if (aviso("alunos", "os alunos")) {
+    $("#studentsList").innerHTML = aviso("alunos", "os alunos");
+    return;
+  }
   $("#studentsList").innerHTML = `<h3>Alunos cadastrados (${students.length})</h3>${students.length ? students.map((student) => `<div class="student-row"><div><strong>${escapeHtml(student.nome)}</strong><span>${escapeHtml(student.email)}</span></div><span class="badge available">${student.ativo ? "Ativo" : "Inativo"}</span></div>`).join("") : "<p>Nenhum aluno cadastrado.</p>"}`;
 }
 
@@ -131,7 +162,11 @@ function renderLoanStudentOptions() {
 function renderLoans() {
   const container = $("#loansList");
   const activeLoans = loans.filter((loan) => loan.status === "ATIVO");
-  $("#activeLoansCount").textContent = `${activeLoans.length} ativo(s)`;
+  $("#activeLoansCount").textContent = partes.emprestimos === "pronto" ? plural(activeLoans.length, "ativo", "ativos") : "—";
+  if (aviso("emprestimos", "os empréstimos")) {
+    container.innerHTML = aviso("emprestimos", "os empréstimos");
+    return;
+  }
   if (!loans.length) {
     container.innerHTML = `<div class="empty-state"><strong>Nenhum empréstimo registrado.</strong><p>Os novos empréstimos aparecerão aqui.</p></div>`;
     return;
@@ -147,30 +182,51 @@ function renderLoans() {
   $$(".return-loan").forEach((button) => button.addEventListener("click", () => returnLoan(Number(button.dataset.id))));
 }
 
+function renderStats() {
+  const campos = { "#statBooks": numeros.livros, "#statAvailable": numeros.disponiveis, "#statStudents": numeros.alunos, "#statLoans": numeros.emprestimos };
+  Object.entries(campos).forEach(([id, valor]) => {
+    if (partes.numeros === "carregando") $(id).innerHTML = `<span class="linha numero" aria-hidden="true"></span><span class="so-leitor">Carregando</span>`;
+    else $(id).textContent = valor ?? "—";
+  });
+}
+
 async function updateStats() {
   if (currentUser?.perfil === "LEITOR") {
-    $("#statBooks").textContent = books.length;
-    $("#statAvailable").textContent = books.reduce((total, book) => total + book.available, 0);
-    $("#statStudents").textContent = "—";
-    $("#statLoans").textContent = loans.filter((loan) => loan.status === "ATIVO").length;
-    return;
+    numeros = {
+      livros: books.length,
+      disponiveis: books.reduce((total, book) => total + book.available, 0),
+      emprestimos: loans.filter((loan) => loan.status === "ATIVO").length
+    };
+  } else {
+    numeros = await api("/dashboard");
   }
-  const dashboard = await api("/dashboard");
-  $("#statBooks").textContent = dashboard.livros;
-  $("#statAvailable").textContent = dashboard.disponiveis;
-  $("#statStudents").textContent = dashboard.alunos;
-  $("#statLoans").textContent = dashboard.emprestimos;
+  partes.numeros = "pronto";
+  renderStats();
+}
+
+function renderTudo() {
+  renderBooks(filterBooks());
+  renderStudents();
+  renderLoans();
+  renderStats();
+}
+
+function marcarPartes(de, para) {
+  Object.keys(partes).forEach((parte) => { if (de.includes(partes[parte])) partes[parte] = para; });
+  renderTudo();
 }
 
 async function loadBooks() {
   const data = await api("/livros");
   books = data.map(normalizeBook);
+  partes.livros = "pronto";
   renderBooks(filterBooks());
 }
 
 async function loadStudents() {
   const data = await api("/usuarios");
   students = data.filter((user) => user.perfil === "LEITOR");
+  partes.alunos = "pronto";
   renderStudents();
   renderLoanStudentOptions();
 }
@@ -185,6 +241,7 @@ async function loadLoans() {
   const exemplarToBook = new Map();
   exemplars.forEach((items, index) => items.forEach((item) => exemplarToBook.set(item.id, acervo[index].id)));
   loans = data.map((loan) => ({ ...loan, _livroId: exemplarToBook.get(loan.exemplar_id) }));
+  partes.emprestimos = "pronto";
   renderLoans();
 }
 
@@ -192,7 +249,7 @@ async function refreshData() {
   await loadBooks();
   if (currentUser?.perfil === "LEITOR") {
     students = [];
-    renderStudents();
+    partes.alunos = "pronto";
     await loadLoans();
     await updateStats();
   } else {
@@ -213,7 +270,7 @@ function openBook(id) {
   const book = books.find((item) => item.id === id);
   if (!book) return;
   const available = book.available > 0;
-  $("#modalContent").innerHTML = `<div class="modal-cover">${initials(book.title)}</div><span class="badge ${available ? "available" : "unavailable"}">${available ? `${book.available} disponível(is)` : "Indisponível"}</span><h2>${escapeHtml(book.title)}</h2><p><strong>Autor:</strong> ${escapeHtml(book.author)}<br><strong>Categoria:</strong> ${escapeHtml(book.category)}<br><strong>Acervo:</strong> ${book.qty} exemplar(es)${book.year ? `<br><strong>Ano:</strong> ${book.year}` : ""}${book.publisher ? `<br><strong>Editora:</strong> ${escapeHtml(book.publisher)}` : ""}${book.isbn ? `<br><strong>ISBN:</strong> ${escapeHtml(book.isbn)}` : ""}</p>${available && currentUser?.perfil !== "LEITOR" ? `<div class="loan-form"><label>Aluno<select id="loanStudent" class="modal-select"></select></label><button class="primary-btn" id="loanBtn">Registrar empréstimo</button></div>` : available ? `<p>O usuário leitor pode realizar o empréstimo pela própria conta.</p>` : `<button class="primary-btn" disabled>Sem exemplares disponíveis</button>`}`;
+  $("#modalContent").innerHTML = `<div class="modal-cover">${initials(book.title)}</div><span class="badge ${available ? "available" : "unavailable"}">${available ? disponiveis(book) : "Indisponível"}</span><h2>${escapeHtml(book.title)}</h2><p><strong>Autor:</strong> ${escapeHtml(book.author)}<br><strong>Categoria:</strong> ${escapeHtml(book.category)}<br><strong>Acervo:</strong> ${plural(book.qty, "exemplar", "exemplares")}${book.year ? `<br><strong>Ano:</strong> ${book.year}` : ""}${book.publisher ? `<br><strong>Editora:</strong> ${escapeHtml(book.publisher)}` : ""}${book.isbn ? `<br><strong>ISBN:</strong> ${escapeHtml(book.isbn)}` : ""}</p>${available && currentUser?.perfil !== "LEITOR" ? `<div class="loan-form"><label>Aluno<select id="loanStudent" class="modal-select"></select></label><button class="primary-btn" id="loanBtn">Registrar empréstimo</button></div>` : available ? `<p>O usuário leitor pode realizar o empréstimo pela própria conta.</p>` : `<button class="primary-btn" disabled>Sem exemplares disponíveis</button>`}`;
   $("#bookModal").classList.remove("hidden");
   if (available && currentUser?.perfil !== "LEITOR") {
     renderLoanStudentOptions();
@@ -268,13 +325,11 @@ function limparDados() {
   $("#categoryFilter").value = "";
   $("#bookModal").classList.add("hidden");
   $("#modalContent").innerHTML = "";
-  ["#statBooks", "#statAvailable", "#statStudents", "#statLoans"].forEach((id) => { $(id).textContent = "0"; });
+  numeros = {};
   $("#userEmail").textContent = "";
   $("#userRole").textContent = "";
   $("#toast").classList.remove("show");
-  renderBooks();
-  renderStudents();
-  renderLoans();
+  marcarPartes(["pronto", "erro"], "carregando");
 }
 
 function mostrarTela(id) {
@@ -333,11 +388,13 @@ async function abrirApp() {
 
 async function carregarDados() {
   const aviso = $("#avisoServidor");
+  marcarPartes(["erro"], "carregando");
   try {
     await refreshData();
     aviso.classList.add("hidden");
   } catch (error) {
     if (error instanceof SessaoEncerrada) return;
+    marcarPartes(["carregando"], "erro");
     $("#avisoServidorTexto").textContent = error.message;
     aviso.classList.remove("hidden");
   }
