@@ -24,11 +24,12 @@ const $$ = (selector) => document.querySelectorAll(selector);
 
 const toast = (message, type = "info") => {
   const element = $("#toast");
+  element.setAttribute("aria-live", type === "error" ? "assertive" : "polite");
   element.textContent = message;
   element.dataset.type = type;
   element.classList.add("show");
   clearTimeout(window.toastTimer);
-  window.toastTimer = setTimeout(() => element.classList.remove("show"), 2800);
+  window.toastTimer = setTimeout(() => element.classList.remove("show"), type === "error" ? 7000 : 4000);
 };
 
 function authHeaders(extra = {}) {
@@ -99,9 +100,9 @@ const disponiveis = (book) => plural(book.available, "disponível", "disponívei
 
 function bookCard(book) {
   const available = book.available > 0;
-  return `<article class="book-card" data-id="${book.id}">
-    <div class="book-cover">${initials(book.title)}</div>
-    <h4 title="${escapeHtml(book.title)}">${escapeHtml(book.title)}</h4>
+  return `<article class="book-card">
+    <div class="book-cover" aria-hidden="true">${escapeHtml(initials(book.title))}</div>
+    <h3 title="${escapeHtml(book.title)}"><button type="button" class="abrir-livro" data-id="${book.id}" aria-haspopup="dialog"><span>${escapeHtml(book.title)}</span></button></h3>
     <p>${escapeHtml(book.author)} · ${escapeHtml(book.category)}</p>
     <span class="badge ${available ? "available" : "unavailable"}">${available ? disponiveis(book) : "Indisponível"}</span>
   </article>`;
@@ -125,7 +126,7 @@ function renderBooks(list = books) {
   $("#catalogGrid").innerHTML = list.length ? list.map(bookCard).join("") : vazio;
   $("#featuredBooks").innerHTML = books.length ? books.slice(0, 4).map(bookCard).join("") : semLivros();
   $$("[data-cadastrar]").forEach((button) => button.addEventListener("click", () => showPage("livros")));
-  $$(".book-card").forEach((card) => card.addEventListener("click", () => openBook(Number(card.dataset.id))));
+  $$(".abrir-livro").forEach((button) => button.addEventListener("click", () => openBook(Number(button.dataset.id))));
 
   const categories = [...new Set(books.map((book) => book.category))].sort((a, b) => a.localeCompare(b));
   const selected = $("#categoryFilter").value;
@@ -152,7 +153,7 @@ function renderStudents() {
     $("#studentsList").innerHTML = aviso("alunos", "os alunos");
     return;
   }
-  $("#studentsList").innerHTML = `<h3>Alunos cadastrados (${students.length})</h3>${students.length ? students.map((student) => `<div class="student-row"><div><strong>${escapeHtml(student.nome)}</strong><span>${escapeHtml(student.email)}</span></div><span class="badge available">${student.ativo ? "Ativo" : "Inativo"}</span></div>`).join("") : "<p>Nenhum aluno cadastrado.</p>"}`;
+  $("#studentsList").innerHTML = `<h2>Alunos cadastrados (${students.length})</h2>${students.length ? students.map((student) => `<div class="student-row"><div><strong>${escapeHtml(student.nome)}</strong><span>${escapeHtml(student.email)}</span></div><span class="badge available">${student.ativo ? "Ativo" : "Inativo"}</span></div>`).join("") : "<p>Nenhum aluno cadastrado.</p>"}`;
 }
 
 function renderLoanStudentOptions() {
@@ -178,7 +179,7 @@ function renderLoans() {
     const book = books.find((item) => item.id === loan._livroId);
     const student = students.find((item) => item.id === loan.usuario_id);
     const active = loan.status === "ATIVO";
-    return `<div class="loan-row"><div><strong>${escapeHtml(book?.title || `Exemplar #${exemplar}`)}</strong><span>${escapeHtml(student?.nome || `Usuário #${loan.usuario_id}`)} · ${dataBR(loan.data_emprestimo)} · devolução ${dataBR(loan.data_prevista_devolucao)}</span></div><div style="display:flex;gap:8px;align-items:center"><span class="badge ${active ? "available" : "unavailable"}">${active ? "Ativo" : escapeHtml(loan.status)}</span>${active && currentUser?.perfil !== "LEITOR" ? `<button class="text-btn return-loan" data-id="${loan.id}">Devolver</button>` : ""}</div></div>`;
+    return `<div class="loan-row"><div><strong>${escapeHtml(book?.title || `Exemplar #${exemplar}`)}</strong><span>${escapeHtml(student?.nome || `Usuário #${loan.usuario_id}`)} · ${dataBR(loan.data_emprestimo)} · devolução ${dataBR(loan.data_prevista_devolucao)}</span></div><div style="display:flex;gap:8px;align-items:center"><span class="badge ${active ? "available" : "unavailable"}">${active ? "Ativo" : escapeHtml(loan.status)}</span>${active && currentUser?.perfil !== "LEITOR" ? `<button class="text-btn return-loan" type="button" data-id="${loan.id}" aria-label="Devolver ${escapeHtml(book?.title || `exemplar ${exemplar}`)}">Devolver</button>` : ""}</div></div>`;
   }).join("");
   $$(".return-loan").forEach((button) => button.addEventListener("click", () => returnLoan(Number(button.dataset.id))));
 }
@@ -279,26 +280,51 @@ function openBook(id) {
   const book = books.find((item) => item.id === id);
   if (!book) return;
   const available = book.available > 0;
-  $("#modalContent").innerHTML = `<div class="modal-cover">${initials(book.title)}</div><span class="badge ${available ? "available" : "unavailable"}">${available ? disponiveis(book) : "Indisponível"}</span><h2>${escapeHtml(book.title)}</h2><p><strong>Autor:</strong> ${escapeHtml(book.author)}<br><strong>Categoria:</strong> ${escapeHtml(book.category)}<br><strong>Acervo:</strong> ${plural(book.qty, "exemplar", "exemplares")}${book.year ? `<br><strong>Ano:</strong> ${book.year}` : ""}${book.publisher ? `<br><strong>Editora:</strong> ${escapeHtml(book.publisher)}` : ""}${book.isbn ? `<br><strong>ISBN:</strong> ${escapeHtml(book.isbn)}` : ""}</p>${available && currentUser?.perfil !== "LEITOR" ? `<div class="loan-form"><label>Aluno<select id="loanStudent" class="modal-select"></select></label><button class="primary-btn" id="loanBtn">Registrar empréstimo</button></div>` : `<p class="orientacao">${available ? "Para levar este livro, peça no balcão da biblioteca. A equipe registra o empréstimo na sua conta." : previsaoDeVolta(book)}</p>`}`;
-  $("#bookModal").classList.remove("hidden");
+  $("#modalContent").innerHTML = `<div class="modal-cover" aria-hidden="true">${escapeHtml(initials(book.title))}</div><span class="badge ${available ? "available" : "unavailable"}">${available ? disponiveis(book) : "Indisponível"}</span><h2 id="modalTitulo">${escapeHtml(book.title)}</h2><p><strong>Autor:</strong> ${escapeHtml(book.author)}<br><strong>Categoria:</strong> ${escapeHtml(book.category)}<br><strong>Acervo:</strong> ${plural(book.qty, "exemplar", "exemplares")}${book.year ? `<br><strong>Ano:</strong> ${book.year}` : ""}${book.publisher ? `<br><strong>Editora:</strong> ${escapeHtml(book.publisher)}` : ""}${book.isbn ? `<br><strong>ISBN:</strong> ${escapeHtml(book.isbn)}` : ""}</p>${available && currentUser?.perfil !== "LEITOR" ? `<div class="loan-form"><label>Aluno<select id="loanStudent" class="modal-select"></select></label><p id="loanErro" class="erro" role="alert"></p><button class="primary-btn" id="loanBtn" type="button">Registrar empréstimo</button></div>` : `<p class="orientacao">${available ? "Para levar este livro, peça no balcão da biblioteca. A equipe registra o empréstimo na sua conta." : previsaoDeVolta(book)}</p>`}`;
+  livroAberto = id;
+  if (!$("#bookModal").open) $("#bookModal").showModal();
   if (available && currentUser?.perfil !== "LEITOR") {
     renderLoanStudentOptions();
     $("#loanBtn").onclick = () => registerLoan(book.id);
   }
 }
 
+let livroAberto = null;
+
+function fecharLivro() {
+  if ($("#bookModal").open) $("#bookModal").close();
+}
+
+// A lista pode ter sido redesenhada com a janela aberta: o foco volta para o livro pelo código.
+function devolverFoco() {
+  const livro = [...$$(`.abrir-livro[data-id="${livroAberto}"]`)].find((button) => !button.closest(".hidden"));
+  livroAberto = null;
+  livro?.focus();
+}
+
 async function registerLoan(bookId) {
   const studentId = Number($("#loanStudent").value);
-  if (!studentId) return toast("Selecione um aluno.", "error");
+  $("#loanErro").textContent = "";
+  if (!studentId) {
+    $("#loanErro").textContent = "Selecione um aluno.";
+    $("#loanStudent").focus();
+    return;
+  }
+  $("#loanBtn").disabled = true;
   try {
     const exemplars = await api(`/livros/${bookId}/exemplares`);
     const exemplar = exemplars.find((item) => item.status === "DISPONIVEL");
     if (!exemplar) throw new Error("Nenhum exemplar disponível.");
     await api("/emprestimos", { method: "POST", body: JSON.stringify({ exemplar_id: exemplar.id, usuario_id: studentId }) });
-    $("#bookModal").classList.add("hidden");
+    fecharLivro();
     toast("Empréstimo registrado com sucesso!", "success");
     await carregarDados();
-  } catch (error) { avisarErro(error); }
+    if (document.activeElement === document.body) { livroAberto = bookId; devolverFoco(); }
+  } catch (error) {
+    if (error instanceof SessaoEncerrada) return;
+    $("#loanErro").textContent = error.message;
+    $("#loanBtn").disabled = false;
+  }
 }
 
 async function returnLoan(id) {
@@ -336,7 +362,7 @@ function limparDados() {
   $$("#app form").forEach((form) => form.reset());
   $("#searchInput").value = "";
   $("#categoryFilter").value = "";
-  $("#bookModal").classList.add("hidden");
+  fecharLivro();
   $("#modalContent").innerHTML = "";
   numeros = {};
   $("#userEmail").textContent = "";
@@ -374,6 +400,7 @@ function encerrarSessao({ vencida = false } = {}) {
   limparDados();
   mostrarTela("#loginScreen");
   $("#loginForm").reset();
+  $("#loginEmail").focus();
   $("#avisoLogin").classList.toggle("hidden", !vencida);
   $("#avisoLogin").textContent = vencida
     ? `Sua sessão terminou. Entre de novo para continuar.${rascunho ? " O que você estava digitando volta quando entrar com a mesma conta." : ""}`
@@ -394,6 +421,7 @@ async function abrirApp() {
     return;
   }
   mostrarTela("#app");
+  $("#pageTitle").focus();
   $("#avisoLogin").classList.add("hidden");
   if (recuperarRascunho()) toast("Seu formulário voltou. Se havia uma senha nele, digite de novo.", "info");
   await carregarDados();
@@ -439,7 +467,7 @@ async function handleLogin(event) {
 }
 
 $("#loginForm").addEventListener("submit", handleLogin);
-$("#togglePassword").onclick = () => { const password = $("#loginPassword"); password.type = password.type === "password" ? "text" : "password"; $("#togglePassword").textContent = password.type === "password" ? "Mostrar" : "Ocultar"; };
+$("#togglePassword").onclick = () => { const password = $("#loginPassword"); password.type = password.type === "password" ? "text" : "password"; const oculta = password.type === "password"; $("#togglePassword").textContent = oculta ? "Mostrar" : "Ocultar"; $("#togglePassword").setAttribute("aria-label", oculta ? "Mostrar senha" : "Ocultar senha"); };
 $("#logoutBtn").onclick = sair;
 $("#semServidorSair").onclick = () => encerrarSessao();
 $("#semServidorTentar").onclick = (event) => tentarDeNovo(event, abrirApp);
@@ -474,7 +502,8 @@ $("#studentForm").addEventListener("submit", async (event) => {
   catch (error) { avisarErro(error); }
 });
 
-$("#closeModal").onclick = () => $("#bookModal").classList.add("hidden");
-$("#bookModal").addEventListener("click", (event) => { if (event.target.id === "bookModal") $("#bookModal").classList.add("hidden"); });
+$("#closeModal").onclick = fecharLivro;
+$("#bookModal").addEventListener("close", devolverFoco);
+$("#bookModal").addEventListener("click", (event) => { if (event.target.id === "bookModal") fecharLivro(); });
 
 if (localStorage.getItem("bibliotecaToken")) abrirApp();

@@ -43,7 +43,7 @@ textarea {
 }
 .login-brand span {
   font-size: 12px;
-  color: #6c7890;
+  color: #56647c;
 }
 .login-card h1 {
   margin: 0;
@@ -51,7 +51,7 @@ textarea {
 }
 .login-card p {
   margin: 8px 0 24px;
-  color: #71809a;
+  color: #56647c;
 }
 .login-card label,
 .form-card label {
@@ -126,8 +126,8 @@ textarea {
   display: block;
   text-align: center;
   margin-top: 18px;
-  color: #94a0b3;
-  font-size: 11px;
+  color: #56647c;
+  font-size: 12px;
 }
 .app {
   min-height: 100vh;
@@ -153,8 +153,7 @@ textarea {
 .side-logo img {
   width: 58px;
   height: 45px;
-  object-fit: cover;
-  object-position: center;
+  object-fit: contain;
 }
 .side-logo div {
   display: flex;
@@ -164,8 +163,8 @@ textarea {
   font-size: 15px;
 }
 .side-logo span {
-  font-size: 10px;
-  color: #789;
+  font-size: 12px;
+  color: #56647c;
 }
 .sidebar nav {
   padding-top: 24px;
@@ -177,11 +176,12 @@ textarea {
   gap: 12px;
   border: 0;
   background: transparent;
-  color: #73819a;
+  color: #56647c;
   padding: 12px 13px;
   border-radius: 10px;
   cursor: pointer;
   text-align: left;
+  min-height: 44px;
   margin-bottom: 5px;
   font-size: 14px;
 }
@@ -204,7 +204,7 @@ textarea {
   margin-top: auto;
 }
 .nav-item.logout {
-  color: #9b4b4b;
+  color: #8f3d3d;
 }
 .main {
   margin-left: 245px;
@@ -220,12 +220,12 @@ textarea {
   margin-bottom: 28px;
 }
 .eyebrow {
-  font-size: 10px;
+  font-size: 12px;
   letter-spacing: 1.5px;
-  color: #6680a8;
+  color: #4a6389;
   font-weight: 800;
 }
-.topbar h2 {
+.topbar h1 {
   margin: 4px 0 0;
   font-size: 24px;
 }
@@ -240,8 +240,8 @@ textarea {
   font-size: 12px;
 }
 .user-chip span {
-  font-size: 10px;
-  color: #8390a5;
+  font-size: 12px;
+  color: #56647c;
   margin-top: 3px;
 }
 .avatar {
@@ -282,17 +282,17 @@ textarea {
   top: -130px;
 }
 .pill {
-  font-size: 10px;
+  font-size: 12px;
   letter-spacing: 1.5px;
   font-weight: 800;
   color: #b8d5ff;
 }
-.hero h1 {
+.hero h2 {
   font-size: 38px;
   line-height: 1.1;
   margin: 10px 0;
 }
-.hero h1 em {
+.hero h2 em {
   font-style: normal;
   color: #79b5ff;
 }
@@ -329,8 +329,8 @@ textarea {
 .stat span,
 .stat small {
   display: block;
-  color: #7d8ba1;
-  font-size: 11px;
+  color: #56647c;
+  font-size: 12px;
 }
 .stat strong {
   font-size: 27px;
@@ -343,13 +343,13 @@ textarea {
   justify-content: space-between;
   margin: 26px 0 16px;
 }
-.section-head h3 {
+.section-head h2 {
   margin: 0 0 5px;
   font-size: 18px;
 }
 .section-head span {
   font-size: 12px;
-  color: #8591a6;
+  color: #56647c;
 }
 .text-btn {
   border: 0;
@@ -386,10 +386,19 @@ textarea {
   font-weight: 800;
   margin-bottom: 14px;
 }
-.book-card h4 {
-  font-size: 14px;
-  margin: 0 0 7px;
-  line-height: 1.35;
+.book-card {
+  position: relative;
+}
+.abrir-livro {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-weight: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.abrir-livro span {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
@@ -397,25 +406,43 @@ textarea {
   overflow: hidden;
   overflow-wrap: anywhere;
 }
+.abrir-livro::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 16px;
+}
+.abrir-livro:focus-visible {
+  outline: none;
+}
+.abrir-livro:focus-visible::after {
+  outline: 3px solid #1557c7;
+  outline-offset: 2px;
+}
+.book-card h3 {
+  font-size: 14px;
+  margin: 0 0 7px;
+  line-height: 1.35;
+}
 .book-card p {
-  font-size: 11px;
-  color: #78869c;
+  font-size: 12px;
+  color: #56647c;
   margin: 0 0 12px;
 }
 .badge {
   display: inline-flex;
   padding: 5px 8px;
   border-radius: 99px;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 700;
 }
 .available {
   background: #e7f8ee;
-  color: #16814b;
+  color: #11683c;
 }
 .unavailable {
   background: #ffeded;
-  color: #b64c4c;
+  color: #a23a3a;
 }
 .search-panel {
   display: flex;
@@ -431,7 +458,7 @@ textarea {
   border: 1px solid #dce4ef;
   border-radius: 12px;
   padding: 0 14px;
-  color: #7c8ca5;
+  color: #56647c;
 }
 .search-box input {
   border: 0;
@@ -483,8 +510,8 @@ textarea {
   font-size: 13px;
 }
 .student-row span {
-  font-size: 11px;
-  color: #7e8ba0;
+  font-size: 12px;
+  color: #56647c;
 }
 .help-card {
   max-width: 760px;
@@ -500,27 +527,23 @@ textarea {
   font-weight: 800;
   font-size: 22px;
 }
-.help-card h3 {
+.help-card h2 {
   font-size: 22px;
 }
 .help-card li {
   margin: 14px 0;
-  color: #5f6f87;
+  color: #56647c;
   font-size: 14px;
 }
-.modal {
-  position: fixed;
-  inset: 0;
+.modal-box::backdrop {
   background: #0c1d3b88;
-  display: grid;
-  place-items: center;
-  padding: 20px;
-  z-index: 10;
 }
 .modal-box {
-  position: relative;
-  width: min(520px, 100%);
+  width: min(520px, calc(100% - 40px));
+  max-height: calc(100% - 40px);
+  border: 0;
   background: #fff;
+  color: #122044;
   border-radius: 20px;
   padding: 28px;
   box-shadow: 0 30px 80px #0003;
@@ -532,11 +555,11 @@ textarea {
   border: 0;
   background: #eef3f9;
   border-radius: 50%;
-  width: 32px;
-  height: 32px;
+  width: 44px;
+  height: 44px;
   cursor: pointer;
   font-size: 20px;
-  color: #64728a;
+  color: #56647c;
 }
 .modal-cover {
   height: 180px;
@@ -554,7 +577,7 @@ textarea {
   overflow-wrap: anywhere;
 }
 .modal-box p {
-  color: #6d7c93;
+  color: #56647c;
   font-size: 13px;
   line-height: 1.6;
 }
@@ -696,7 +719,7 @@ textarea {
   .hero {
     padding: 30px 25px;
   }
-  .hero h1 {
+  .hero h2 {
     font-size: 30px;
   }
 }
@@ -731,8 +754,8 @@ textarea {
   font-size: 13px;
 }
 .loan-row div span {
-  font-size: 11px;
-  color: #7e8ba0;
+  font-size: 12px;
+  color: #56647c;
   margin-top: 4px;
 }
 .empty-state {
@@ -831,4 +854,28 @@ textarea {
     animation: none !important;
     transition: none !important;
   }
+}
+:is(button, a, input, select):focus-visible {
+  outline: 3px solid #1557c7;
+  outline-offset: 2px;
+}
+.hero :focus-visible {
+  outline-color: #fff;
+}
+#pageTitle:focus {
+  outline: none;
+}
+.text-btn {
+  min-height: 44px;
+}
+.erro {
+  margin: 0;
+  color: #a23a3a !important;
+}
+.erro:empty {
+  display: none;
+}
+.list-card h2 {
+  margin: 0 0 8px;
+  font-size: 18px;
 }

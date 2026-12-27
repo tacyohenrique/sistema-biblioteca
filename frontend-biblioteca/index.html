@@ -10,9 +10,9 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <div id="toast" class="toast"></div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <section id="loginScreen" class="login-screen">
+  <main id="loginScreen" class="login-screen">
     <div class="login-card">
       <div class="login-brand">
         <img src="assets/novaris-tech-logo.png" alt="Novaris Tech">
@@ -28,23 +28,23 @@
         <label>Senha
           <div class="password-wrap">
             <input id="loginPassword" type="password" placeholder="••••••••" required>
-            <button type="button" id="togglePassword" aria-label="Mostrar senha">Mostrar</button>
+            <button type="button" id="togglePassword" aria-label="Mostrar senha" aria-controls="loginPassword">Mostrar</button>
           </div>
         </label>
         <button class="primary-btn full" type="submit">Entrar</button>
       </form>
       <small>Use um usuário cadastrado na API.</small>
     </div>
-  </section>
+  </main>
 
-  <section id="semServidor" class="login-screen hidden">
+  <main id="semServidor" class="login-screen hidden">
     <div class="login-card" role="alert">
       <h1>O servidor não respondeu</h1>
       <p>Você continua conectado. Assim que ele voltar, é só tentar de novo.</p>
       <button id="semServidorTentar" class="primary-btn full" type="button">Tentar de novo</button>
       <button id="semServidorSair" class="text-btn full" type="button">Sair da conta</button>
     </div>
-  </section>
+  </main>
 
   <div id="app" class="app hidden">
     <aside class="sidebar">
@@ -69,10 +69,10 @@
       <header class="topbar">
         <div>
           <div class="eyebrow">SISTEMA DE BIBLIOTECA</div>
-          <h2 id="pageTitle">Visão geral</h2>
+          <h1 id="pageTitle" tabindex="-1">Visão geral</h1>
         </div>
         <div class="user-chip">
-          <div class="avatar">NT</div>
+          <div class="avatar" aria-hidden="true">NT</div>
           <div><strong id="userEmail">Usuário</strong><span id="userRole">Administrador</span></div>
         </div>
       </header>
@@ -86,11 +86,11 @@
         <div class="hero">
           <div>
             <span class="pill">NOVARIS TECH</span>
-            <h1>Seu conhecimento,<br><em>organizado.</em></h1>
+            <h2>Seu conhecimento,<br><em>organizado.</em></h2>
             <p>Encontre livros rapidamente, consulte a disponibilidade e mantenha o acervo atualizado.</p>
             <button class="primary-btn" data-page-jump="catalogo">Explorar catálogo →</button>
           </div>
-          <div class="hero-mark">NT</div>
+          <div class="hero-mark" aria-hidden="true">NT</div>
         </div>
 
         <div class="stats">
@@ -101,7 +101,7 @@
         </div>
 
         <div class="section-head">
-          <div><h3>Livros em destaque</h3><span>Alguns títulos do catálogo</span></div>
+          <div><h2>Livros em destaque</h2><span>Alguns títulos do catálogo</span></div>
           <button class="text-btn" data-page-jump="catalogo">Ver catálogo →</button>
         </div>
         <div id="featuredBooks" class="book-grid"></div>
@@ -109,18 +109,18 @@
 
       <section id="page-catalogo" class="page hidden">
         <div class="section-head">
-          <div><h3>Catálogo de livros</h3><span>Pesquise por título, autor ou categoria</span></div>
+          <div><h2>Catálogo de livros</h2><span>Pesquise por título, autor ou categoria</span></div>
           <button class="primary-btn small" data-page-jump="livros">+ Novo livro</button>
         </div>
         <div class="search-panel">
-          <div class="search-box">⌕ <input id="searchInput" placeholder="Pesquisar livro, autor ou categoria..."></div>
-          <select id="categoryFilter"><option value="">Todas as categorias</option></select>
+          <div class="search-box"><span aria-hidden="true">⌕</span> <input id="searchInput" type="search" aria-label="Pesquisar no catálogo" placeholder="Pesquisar livro, autor ou categoria..."></div>
+          <select id="categoryFilter" aria-label="Filtrar por categoria"><option value="">Todas as categorias</option></select>
         </div>
         <div id="catalogGrid" class="book-grid"></div>
       </section>
 
       <section id="page-livros" class="page hidden">
-        <div class="section-head"><div><h3>Cadastrar livro</h3><span>Adicione um novo título ao catálogo</span></div></div>
+        <div class="section-head"><div><h2>Cadastrar livro</h2><span>Adicione um novo título ao catálogo</span></div></div>
         <form id="bookForm" class="form-card">
           <div class="form-grid">
             <label>Título *<input id="bookTitle" required placeholder="Ex.: Clean Code"></label>
@@ -133,7 +133,7 @@
       </section>
 
       <section id="page-alunos" class="page hidden">
-        <div class="section-head"><div><h3>Cadastro de alunos</h3><span>Gerencie os usuários que podem realizar empréstimos</span></div></div>
+        <div class="section-head"><div><h2>Cadastro de alunos</h2><span>Gerencie os usuários que podem realizar empréstimos</span></div></div>
         <form id="studentForm" class="form-card">
           <div class="form-grid">
             <label>Nome completo *<input id="studentName" required placeholder="Nome do aluno"></label>
@@ -147,7 +147,7 @@
 
       <section id="page-emprestimos" class="page hidden">
         <div class="section-head">
-          <div><h3>Empréstimos</h3><span>Consulte os empréstimos registrados pela API</span></div>
+          <div><h2>Empréstimos</h2><span>Consulte os empréstimos registrados pela API</span></div>
           <span id="activeLoansCount" class="badge available">—</span>
         </div>
         <div id="loansList" class="list-card"></div>
@@ -155,8 +155,8 @@
 
       <section id="page-ajuda" class="page hidden">
         <div class="help-card">
-          <div class="help-icon">?</div>
-          <h3>Como usar o sistema?</h3>
+          <div class="help-icon" aria-hidden="true">?</div>
+          <h2>Como usar o sistema?</h2>
           <ol data-ajuda="leitor">
             <li>Abra o <strong>Catálogo</strong> e pesquise por título, autor ou categoria.</li>
             <li>Abra um livro para ver se há exemplar disponível ou quando ele deve voltar.</li>
@@ -174,12 +174,10 @@
     </main>
   </div>
 
-  <div id="bookModal" class="modal hidden">
-    <div class="modal-box">
-      <button class="close-modal" id="closeModal">×</button>
-      <div id="modalContent"></div>
-    </div>
-  </div>
+  <dialog id="bookModal" class="modal-box" aria-labelledby="modalTitulo">
+    <button class="close-modal" id="closeModal" type="button" aria-label="Fechar">×</button>
+    <div id="modalContent"></div>
+  </dialog>
 
   <script src="config.js"></script>
   <script src="script.js"></script>
