@@ -12,7 +12,7 @@ Aplicação acadêmica para usuários, livros, exemplares, empréstimos, renova�
 | Kerolyn | DevSecOps |
 | Nicolly | Scrum Master e Product Owner |
 
-[Quadro Trello](https://trello.com/b/tseoOgOv/biblioteca-novaris-tech) · [SPRINT.md](SPRINT.md) · [Plano](tasks/plan.md) · [Situação técnica e pendências](docs/devops/STATUS.md).
+[Trello público](https://trello.com/b/xEWQ6iko) · [Quadro de trabalho](https://trello.com/b/tseoOgOv/biblioteca-novaris-tech) · [SPRINT.md](SPRINT.md) · [Plano](tasks/plan.md) · [Situação técnica e pendências](docs/devops/STATUS.md).
 
 Fluxo de integração: desenvolver em `develop`, executar verificações e abrir PR para `main`. O fork `tacyohenrique/sistema-biblioteca` é o destino atual; commits feitos no repositório anterior precisam ser integrados explicitamente.
 
