@@ -1,3 +1,4 @@
+# Antigo. Use o Compose de backendcombanco/, como no README da raiz.
 services:
   frontend:
     build: .

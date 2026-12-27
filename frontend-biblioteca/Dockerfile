@@ -1,3 +1,4 @@
+# Antigo. A imagem atual sai do Dockerfile da raiz; só o terraform/ ainda aponta para cá.
 FROM nginx:alpine
 
 COPY . /usr/share/nginx/html

@@ -1,3 +1,4 @@
+# Antigo. A imagem atual sai do Dockerfile da raiz; só o terraform/ ainda aponta para cá.
 FROM python:3.12-slim
 
 WORKDIR /app

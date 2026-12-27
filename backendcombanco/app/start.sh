@@ -1,4 +1,5 @@
 #!/bin/sh
+# Antigo. Só o backendcombanco/docker/Dockerfile usa; a imagem atual liga pelo Supervisor.
 set -e
 
 cd /app
