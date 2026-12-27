@@ -139,12 +139,19 @@ def listar_livros(
             Exemplar.livro_id == livro.id,
             Exemplar.status == StatusExemplar.DISPONIVEL
         )) or 0
+        # Só a data: quem está com o livro não aparece para outros leitores.
+        previsao = None if disponiveis else db.scalar(
+            select(func.min(Emprestimo.data_prevista_devolucao))
+            .join(Exemplar)
+            .where(Exemplar.livro_id == livro.id, Emprestimo.status == StatusEmprestimo.ATIVO)
+        )
         result.append({
             "id": livro.id, "titulo": livro.titulo, "autor": livro.autor,
             "isbn": livro.isbn, "editora": livro.editora,
             "ano_publicacao": livro.ano_publicacao, "categoria_id": livro.categoria_id,
             "categoria_nome": livro.categoria.nome,
-            "quantidade": quantidade, "disponiveis": disponiveis
+            "quantidade": quantidade, "disponiveis": disponiveis,
+            "previsao_devolucao": previsao
         })
     return result
 

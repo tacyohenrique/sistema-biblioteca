@@ -59,6 +59,7 @@ class LivroOut(BaseModel):
     categoria_nome: str | None = None
     quantidade: int = 0
     disponiveis: int = 0
+    previsao_devolucao: date | None = None
 
 
 class ExemplarCreate(BaseModel):

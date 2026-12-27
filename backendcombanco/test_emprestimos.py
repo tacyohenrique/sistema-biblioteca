@@ -1,4 +1,4 @@
-"""Regras de renovação e previsão de devolução, em um banco só de teste."""
+"""Regras de empréstimo que dependem da data, em um banco só de teste."""
 from datetime import date, timedelta
 
 import pytest
@@ -107,3 +107,16 @@ def test_livro_com_reserva_na_fila_nao_renova(db, leitor, cliente):
     resposta = cliente.post(f"/emprestimos/{emprestimo.id}/renovar")
     assert resposta.status_code == 409
     assert "reserva" in resposta.json()["detail"]
+
+
+def test_livro_indisponivel_informa_a_data_e_nao_a_pessoa(db, leitor, cliente):
+    primeiro = emprestar(db, leitor, HOJE + timedelta(days=9))
+    livro = primeiro.exemplar.livro
+    emprestar(db, leitor, HOJE + timedelta(days=4), tombo="R-002", livro=livro)
+    dados = cliente.get("/livros").json()[0]
+    assert dados["previsao_devolucao"] == str(HOJE + timedelta(days=4))
+    assert leitor.nome not in str(dados) and leitor.email not in str(dados)
+
+    db.add(Exemplar(livro=livro, tombo="R-003", status=StatusExemplar.DISPONIVEL))
+    db.commit()
+    assert cliente.get("/livros").json()[0]["previsao_devolucao"] is None
