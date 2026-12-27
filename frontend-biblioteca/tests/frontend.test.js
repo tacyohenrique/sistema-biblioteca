@@ -140,7 +140,8 @@ describe("Frontend do Sistema da Biblioteca", () => {
       available: 3,
       isbn: "123456",
       publisher: "Editora X",
-      year: 1899
+      year: 1899,
+      returnDate: ""
     });
   });
 

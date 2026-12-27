@@ -88,10 +88,12 @@ function normalizeBook(book) {
     available: Number(book.disponiveis || 0),
     isbn: book.isbn || "",
     publisher: book.editora || "",
-    year: book.ano_publicacao || ""
+    year: book.ano_publicacao || "",
+    returnDate: book.previsao_devolucao || ""
   };
 }
 
+const dataBR = (iso) => iso ? new Date(`${iso}T00:00:00`).toLocaleDateString("pt-BR") : "-";
 const plural = (total, um, varios) => `${total} ${total === 1 ? um : varios}`;
 const disponiveis = (book) => plural(book.available, "disponível", "disponíveis");
 
@@ -176,8 +178,7 @@ function renderLoans() {
     const book = books.find((item) => item.id === loan._livroId);
     const student = students.find((item) => item.id === loan.usuario_id);
     const active = loan.status === "ATIVO";
-    const date = loan.data_emprestimo ? new Date(`${loan.data_emprestimo}T00:00:00`).toLocaleDateString("pt-BR") : "-";
-    return `<div class="loan-row"><div><strong>${escapeHtml(book?.title || `Exemplar #${exemplar}`)}</strong><span>${escapeHtml(student?.nome || `Usuário #${loan.usuario_id}`)} · ${date} · devolução ${escapeHtml(loan.data_prevista_devolucao || "-")}</span></div><div style="display:flex;gap:8px;align-items:center"><span class="badge ${active ? "available" : "unavailable"}">${active ? "Ativo" : escapeHtml(loan.status)}</span>${active && currentUser?.perfil !== "LEITOR" ? `<button class="text-btn return-loan" data-id="${loan.id}">Devolver</button>` : ""}</div></div>`;
+    return `<div class="loan-row"><div><strong>${escapeHtml(book?.title || `Exemplar #${exemplar}`)}</strong><span>${escapeHtml(student?.nome || `Usuário #${loan.usuario_id}`)} · ${dataBR(loan.data_emprestimo)} · devolução ${dataBR(loan.data_prevista_devolucao)}</span></div><div style="display:flex;gap:8px;align-items:center"><span class="badge ${active ? "available" : "unavailable"}">${active ? "Ativo" : escapeHtml(loan.status)}</span>${active && currentUser?.perfil !== "LEITOR" ? `<button class="text-btn return-loan" data-id="${loan.id}">Devolver</button>` : ""}</div></div>`;
   }).join("");
   $$(".return-loan").forEach((button) => button.addEventListener("click", () => returnLoan(Number(button.dataset.id))));
 }
@@ -262,15 +263,23 @@ async function loadCurrentUser() {
   const reader = currentUser.perfil === "LEITOR";
   $$("[data-page='livros'], [data-page='alunos'], [data-page-jump='livros']").forEach((button) => button.classList.toggle("hidden", reader));
   showPage("dashboard");
+  $$("[data-ajuda]").forEach((lista) => lista.classList.toggle("hidden", (lista.dataset.ajuda === "leitor") !== reader));
   $("#userEmail").textContent = currentUser.email;
   $("#userRole").textContent = currentUser.perfil === "BIBLIOTECARIO" ? "Bibliotecário" : currentUser.perfil === "ADMIN" ? "Administrador" : "Leitor";
+}
+
+function previsaoDeVolta(book) {
+  if (!book.qty) return "Este título ainda não tem exemplares na biblioteca.";
+  if (!book.returnDate) return "Todos os exemplares estão fora. Ainda não há data prevista de volta.";
+  if (new Date(`${book.returnDate}T23:59:59`) < new Date()) return "A devolução deste livro está atrasada, então não há data certa de volta.";
+  return `Previsão de volta: ${dataBR(book.returnDate)}.`;
 }
 
 function openBook(id) {
   const book = books.find((item) => item.id === id);
   if (!book) return;
   const available = book.available > 0;
-  $("#modalContent").innerHTML = `<div class="modal-cover">${initials(book.title)}</div><span class="badge ${available ? "available" : "unavailable"}">${available ? disponiveis(book) : "Indisponível"}</span><h2>${escapeHtml(book.title)}</h2><p><strong>Autor:</strong> ${escapeHtml(book.author)}<br><strong>Categoria:</strong> ${escapeHtml(book.category)}<br><strong>Acervo:</strong> ${plural(book.qty, "exemplar", "exemplares")}${book.year ? `<br><strong>Ano:</strong> ${book.year}` : ""}${book.publisher ? `<br><strong>Editora:</strong> ${escapeHtml(book.publisher)}` : ""}${book.isbn ? `<br><strong>ISBN:</strong> ${escapeHtml(book.isbn)}` : ""}</p>${available && currentUser?.perfil !== "LEITOR" ? `<div class="loan-form"><label>Aluno<select id="loanStudent" class="modal-select"></select></label><button class="primary-btn" id="loanBtn">Registrar empréstimo</button></div>` : available ? `<p>O usuário leitor pode realizar o empréstimo pela própria conta.</p>` : `<button class="primary-btn" disabled>Sem exemplares disponíveis</button>`}`;
+  $("#modalContent").innerHTML = `<div class="modal-cover">${initials(book.title)}</div><span class="badge ${available ? "available" : "unavailable"}">${available ? disponiveis(book) : "Indisponível"}</span><h2>${escapeHtml(book.title)}</h2><p><strong>Autor:</strong> ${escapeHtml(book.author)}<br><strong>Categoria:</strong> ${escapeHtml(book.category)}<br><strong>Acervo:</strong> ${plural(book.qty, "exemplar", "exemplares")}${book.year ? `<br><strong>Ano:</strong> ${book.year}` : ""}${book.publisher ? `<br><strong>Editora:</strong> ${escapeHtml(book.publisher)}` : ""}${book.isbn ? `<br><strong>ISBN:</strong> ${escapeHtml(book.isbn)}` : ""}</p>${available && currentUser?.perfil !== "LEITOR" ? `<div class="loan-form"><label>Aluno<select id="loanStudent" class="modal-select"></select></label><button class="primary-btn" id="loanBtn">Registrar empréstimo</button></div>` : `<p class="orientacao">${available ? "Para levar este livro, peça no balcão da biblioteca. A equipe registra o empréstimo na sua conta." : previsaoDeVolta(book)}</p>`}`;
   $("#bookModal").classList.remove("hidden");
   if (available && currentUser?.perfil !== "LEITOR") {
     renderLoanStudentOptions();

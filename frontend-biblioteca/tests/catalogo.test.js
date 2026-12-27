@@ -55,3 +55,45 @@ test("singular e plural escritos por inteiro", async () => {
   expect(selos).toEqual(["1 disponível", "3 disponíveis"]);
   expect(tela.document.body.textContent).not.toMatch(/\((is|s|es)\)/);
 });
+
+describe("orientação ao leitor", () => {
+  const abrirLivro = (tela, id) => { tela.$(`#catalogGrid [data-id='${id}']`).click(); return tela.$("#modalContent").textContent; };
+
+  test("livro disponível manda para o balcão", async () => {
+    const tela = await abrirTela({ chave: leitor.email });
+    await tela.esperar(() => tela.$("#catalogGrid [data-id='11']"));
+    const texto = abrirLivro(tela, 11);
+    expect(texto).toContain("peça no balcão da biblioteca");
+    expect(texto).not.toContain("própria conta");
+  });
+
+  test("livro emprestado mostra a data de volta, sem dizer com quem está", async () => {
+    const tela = await abrirTela({ chave: leitor.email });
+    await tela.esperar(() => tela.$("#catalogGrid [data-id='10']"));
+    const texto = abrirLivro(tela, 10);
+    expect(texto).toContain("Previsão de volta: 09/03/2030");
+    expect(texto).not.toContain("Leitor Dois");
+  });
+
+  test("devolução atrasada não promete data que já passou", async () => {
+    const rotas = rotasPadrao();
+    const [emprestado] = rotas["/livros"]();
+    rotas["/livros"] = () => [{ ...emprestado, previsao_devolucao: "2020-01-10" }];
+    const tela = await abrirTela({ chave: leitor.email, rotas });
+    await tela.esperar(() => tela.$("#catalogGrid [data-id='10']"));
+    const texto = abrirLivro(tela, 10);
+    expect(texto).toContain("atrasada");
+    expect(texto).not.toContain("2020");
+  });
+
+  test("a Ajuda muda com o perfil", async () => {
+    const tela = await abrirTela({ chave: leitor.email });
+    await tela.esperar(() => tela.visivel("#app"));
+    const lista = (perfil) => tela.$(`[data-ajuda='${perfil}']`).classList.contains("hidden");
+    expect([lista("leitor"), lista("equipe")]).toEqual([false, true]);
+    tela.$("#logoutBtn").click();
+    tela.entrar(admin);
+    await tela.esperar(() => tela.visivel("#app"));
+    expect([lista("leitor"), lista("equipe")]).toEqual([true, false]);
+  });
+});
