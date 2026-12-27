@@ -22,7 +22,7 @@
 
 ## Limites e evidências históricas
 
-- Pipelines aprovados e falha bloqueando publicação estão linkados em APRESENTACAO.md.
+- Os links dos pipelines daquela entrega ficaram em um roteiro que não veio para o repositório. As execuções atuais estão em [Actions](https://github.com/tacyohenrique/sistema-biblioteca/actions).
 - Tags anteriores existem no GHCR; o workflow antigo podia sobrescrevê-las, portanto não se deve afirmar imutabilidade histórica sem comparar digests.
 - A execução atual confirma o funcionamento da versão publicada, mas não prova quem realizou uma demonstração anterior. Atribuições do Trello representam planejamento; commits registram autoria efetiva.
 - O estado atual do Trello não foi modificado nesta preparação. Anexar este relatório aos cards ou colar o link do commit como evidência.

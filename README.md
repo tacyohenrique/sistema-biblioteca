@@ -18,7 +18,7 @@ Fluxo de integração: desenvolver em `develop`, executar verificações e abrir
 
 ## Imagem unificada
 
-O **Dockerfile da raiz** é a definição usada no Compose, no CI e no Kubernetes. Nginx escuta em 8080 e encaminha `/api/` ao FastAPI em `127.0.0.1:8000`, dentro do mesmo contêiner. As configurações ficam em `docker/`. Os Dockerfiles individuais e `app/start.sh` são artefatos legados; não são usados no fluxo atual.
+O **Dockerfile da raiz** é a definição usada no Compose, no CI e no Kubernetes. Nginx escuta em 8080 e encaminha `/api/` ao FastAPI em `127.0.0.1:8000`, dentro do mesmo contêiner. As configurações ficam em `docker/`. Os Dockerfiles de `backendcombanco/docker/` e `frontend-biblioteca/`, o `app/start.sh` e a pasta `terraform/` são da primeira entrega e não entram no fluxo atual.
 
 - Interface: `/`.
 - Disponibilidade: `/api/health`.
@@ -45,13 +45,21 @@ Mais detalhes, limites do laboratório, escala e rollback em [k8s/README.md](k8s
 
 ## Executar uma instância local com Compose
 
+Copiar o exemplo de configuração e trocar nele `JWT_SECRET` e `INITIAL_ADMIN_PASSWORD`:
+
+```bash
+cp backendcombanco/.env.example backendcombanco/.env.unificada
+```
+
+Ligar:
+
 ```bash
 docker compose -f backendcombanco/docker-compose.yml up -d --build
 ```
 
-Acessar **http://localhost:18081**. Usa um volume nomeado e SQLite apenas para uma instância. `BIBLIOTECA_DATABASE_URL` pode apontar a outro banco. A criação automática de administrador é desabilitada por padrão; configurar variáveis de inicialização em arquivo local quando necessário. Não usar SQLite separado por Pod para simular dados compartilhados.
+Acessar **http://localhost:18081** e entrar com o e-mail e a senha de `INITIAL_ADMIN_EMAIL` e `INITIAL_ADMIN_PASSWORD`. Com a conta criada, voltar `CREATE_INITIAL_ADMIN` para `false`. Usa um volume nomeado e SQLite apenas para uma instância. `BIBLIOTECA_DATABASE_URL` pode apontar a outro banco. Sem o arquivo de configuração, nenhuma conta é criada. Não usar SQLite separado por Pod para simular dados compartilhados.
 
-O arquivo opcional `backendcombanco/.env.unificada` é resolvido em relação ao Compose. Não versionar credenciais. Para parar, usar `docker compose -f backendcombanco/docker-compose.yml down` sem `-v`, preservando o volume.
+O `.env.unificada` já está no `.gitignore`: não versionar credenciais. Para parar, usar `docker compose -f backendcombanco/docker-compose.yml down` sem `-v`, preservando o volume.
 
 ## Testes e verificação
 
@@ -72,7 +80,7 @@ Com o ambiente Python ativado, rode os atalhos na raiz. Por exemplo, `npm run te
 | sanity | Normalização dos livros | Perfil do administrador |
 | regression | Sessão do leitor | Fluxos de biblioteca e permissões |
 
-O frontend tem três testes, incluindo carregamento da sessão de leitor. O backend tem seis testes incluindo login e carregamento de perfil. Os testes unitários não substituem a validação no Kubernetes.
+`npm test` roda tudo: além dos grupos acima, as telas (troca de conta, sessão vencida, carregamento, teclado) e as regras de renovação. Eles não substituem a validação no Kubernetes.
 
 Com o laboratório pronto, a verificação abaixo cria dados sintéticos, autentica em réplicas diferentes e confere livro, exemplar, empréstimo, renovação e devolução:
 
@@ -83,6 +91,13 @@ python3 scripts/devops/verify_runtime.py --exercise
 ```
 
 A verificação deixa as fixtures no banco do laboratório e registra somente resultados sanitizados em `docs/devops/evidencias/`. Não executá-la em produção. A escala retorna a duas réplicas mesmo se a validação com quatro falhar.
+
+## Guias de cada parte
+
+- [Tela](frontend-biblioteca/README.md)
+- [API](backendcombanco/README.md)
+- [Kubernetes](k8s/README.md)
+- [Terraform da primeira entrega](terraform/README.md), só para consulta
 
 ## CI e publicação
 
