@@ -57,11 +57,11 @@ test("singular e plural escritos por inteiro", async () => {
 });
 
 describe("orientação ao leitor", () => {
-  const abrirLivro = (tela, id) => { tela.$(`#catalogGrid [data-id='${id}']`).click(); return tela.$("#modalContent").textContent; };
+  const abrirLivro = (tela, id) => { tela.$(`#catalogGrid .abrir-livro[data-id='${id}']`).click(); return tela.$("#modalContent").textContent; };
 
   test("livro disponível manda para o balcão", async () => {
     const tela = await abrirTela({ chave: leitor.email });
-    await tela.esperar(() => tela.$("#catalogGrid [data-id='11']"));
+    await tela.esperar(() => tela.$("#catalogGrid .abrir-livro[data-id='11']"));
     const texto = abrirLivro(tela, 11);
     expect(texto).toContain("peça no balcão da biblioteca");
     expect(texto).not.toContain("própria conta");
@@ -69,7 +69,7 @@ describe("orientação ao leitor", () => {
 
   test("livro emprestado mostra a data de volta, sem dizer com quem está", async () => {
     const tela = await abrirTela({ chave: leitor.email });
-    await tela.esperar(() => tela.$("#catalogGrid [data-id='10']"));
+    await tela.esperar(() => tela.$("#catalogGrid .abrir-livro[data-id='10']"));
     const texto = abrirLivro(tela, 10);
     expect(texto).toContain("Previsão de volta: 09/03/2030");
     expect(texto).not.toContain("Leitor Dois");
@@ -80,7 +80,7 @@ describe("orientação ao leitor", () => {
     const [emprestado] = rotas["/livros"]();
     rotas["/livros"] = () => [{ ...emprestado, previsao_devolucao: "2020-01-10" }];
     const tela = await abrirTela({ chave: leitor.email, rotas });
-    await tela.esperar(() => tela.$("#catalogGrid [data-id='10']"));
+    await tela.esperar(() => tela.$("#catalogGrid .abrir-livro[data-id='10']"));
     const texto = abrirLivro(tela, 10);
     expect(texto).toContain("atrasada");
     expect(texto).not.toContain("2020");
@@ -95,5 +95,29 @@ describe("orientação ao leitor", () => {
     tela.entrar(admin);
     await tela.esperar(() => tela.visivel("#app"));
     expect([lista("leitor"), lista("equipe")]).toEqual([true, false]);
+  });
+});
+
+describe("teclado e leitor de tela", () => {
+  test("cada livro é um botão, e a janela devolve o foco para ele ao fechar", async () => {
+    const tela = await abrirTela({ chave: admin.email });
+    await tela.esperar(() => tela.$("#catalogGrid .abrir-livro"));
+    tela.$("[data-page='catalogo']").click();
+    const livro = tela.$("#catalogGrid .abrir-livro[data-id='11']");
+    livro.focus();
+    livro.click();
+    expect(tela.$("#bookModal").open).toBe(true);
+    expect(tela.$("#modalTitulo").textContent).toBe("Vidas Secas");
+    tela.$("#closeModal").click();
+    expect(tela.$("#bookModal").open).toBe(false);
+    expect(tela.document.activeElement).toBe(livro);
+  });
+
+  test("menu, busca e filtro têm nome", async () => {
+    const tela = await abrirTela({ chave: admin.email });
+    const nomes = [...tela.document.querySelectorAll(".nav-item span:not([aria-hidden])")].map((nome) => nome.textContent);
+    expect(nomes).toEqual(["Início", "Catálogo", "Cadastrar livro", "Alunos", "Empréstimos", "Ajuda", "Sair"]);
+    expect(tela.$("#searchInput").getAttribute("aria-label")).toBeTruthy();
+    expect(tela.$("#categoryFilter").getAttribute("aria-label")).toBeTruthy();
   });
 });
