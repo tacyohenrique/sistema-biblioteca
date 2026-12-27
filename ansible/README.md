@@ -1,6 +1,6 @@
 # Ansible — preparação do servidor Ubuntu
 
-Este playbook prepara o Ubuntu antes do Terraform provisionar os containers Docker.
+Este playbook instala o Docker em um Ubuntu novo.
 
 ## 1. Testar o inventário
 
@@ -27,11 +27,4 @@ Se o Docker foi instalado no Ubuntu, abra uma nova sessão para aplicar a associ
 newgrp docker
 ```
 
-Depois entre em `../terraform` e execute:
-
-```bash
-terraform init
-terraform validate
-terraform plan
-terraform apply
-```
+Depois siga o [README da raiz](../README.md) para ligar o sistema com o Compose. A pasta `../terraform` é da primeira entrega e fica só para consulta.
