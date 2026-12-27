@@ -1,5 +1,7 @@
 # Sistema de Biblioteca — Novaris Tech
 
+**Português** · [English](README.en.md)
+
 Aplicação acadêmica para usuários, livros, exemplares, empréstimos, renovações e devoluções. A entrega atual executa frontend Nginx e backend FastAPI em **uma imagem e um contêiner de aplicação por Pod**. No Kubernetes, as réplicas compartilham PostgreSQL com volume persistente.
 
 ## Equipe e acompanhamento
