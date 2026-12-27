@@ -13,6 +13,8 @@ class Settings(BaseSettings):
     initial_admin_email: str = "admin@biblioteca.example.com"
     initial_admin_password: str = "TroqueEstaSenha"
     fine_per_day: float = 1.00
+    loan_days: int = 14
+    max_renewals: int = 2
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 

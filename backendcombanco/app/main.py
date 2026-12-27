@@ -220,7 +220,7 @@ def criar_emprestimo(
         usuario_id=target.id,
         exemplar_id=exemplar.id,
         data_emprestimo=date.today(),
-        data_prevista_devolucao=date.today() + timedelta(days=14)
+        data_prevista_devolucao=date.today() + timedelta(days=settings.loan_days)
     )
     exemplar.status = StatusExemplar.EMPRESTADO
     db.add(emp)
@@ -272,6 +272,10 @@ def renovar(emprestimo_id: int, db: Session = Depends(get_db), user: Usuario = D
         raise HTTPException(403, "Sem permissão")
     if emp.status != StatusEmprestimo.ATIVO:
         raise HTTPException(409, "Empréstimo não está ativo")
+    if emp.data_prevista_devolucao < date.today():
+        raise HTTPException(409, "Empréstimo atrasado não pode ser renovado. Devolva o livro no balcão da biblioteca.")
+    if emp.renovacoes >= settings.max_renewals:
+        raise HTTPException(409, f"Este empréstimo já chegou ao limite de renovações ({settings.max_renewals}).")
 
     has_reservation = db.scalar(select(func.count(Reserva.id)).where(
         Reserva.livro_id == emp.exemplar.livro_id,
@@ -280,7 +284,7 @@ def renovar(emprestimo_id: int, db: Session = Depends(get_db), user: Usuario = D
     if has_reservation:
         raise HTTPException(409, "Não é possível renovar: há reserva para este livro")
 
-    emp.data_prevista_devolucao = emp.data_prevista_devolucao + timedelta(days=14)
+    emp.data_prevista_devolucao = date.today() + timedelta(days=settings.loan_days)
     emp.renovacoes += 1
     db.commit()
     db.refresh(emp)
