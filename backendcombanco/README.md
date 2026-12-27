@@ -20,7 +20,8 @@ Backend REST para o Sistema de Biblioteca, conforme os requisitos do PDF.
 - Usuário com empréstimo atrasado não pode fazer novo empréstimo.
 - Empréstimo somente de exemplar disponível.
 - Devolução.
-- Renovação somente quando não houver reserva para o livro.
+- Renovação: até 2 vezes, contando 14 dias a partir do dia da renovação. Não vale para empréstimo atrasado nem para livro com reserva na fila.
+- O prazo e o limite ficam em `app/config.py` e podem mudar por `LOAN_DAYS` e `MAX_RENEWALS`.
 - Reserva de livro indisponível com fila.
 - Multa de R$ 1,00 por dia de atraso, com status PENDENTE/PAGA.
 - Histórico de empréstimos.
