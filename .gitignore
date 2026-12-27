@@ -2,6 +2,7 @@
 terraform/.terraform/
 terraform/terraform.tfstate
 terraform/terraform.tfstate.*
+terraform/.terraform.tfstate.lock.info
 terraform/crash.log
 terraform/crash.*.log
 
