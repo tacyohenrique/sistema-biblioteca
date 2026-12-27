@@ -7,6 +7,7 @@ on:
       - develop
       - main
       - ci-cd-final
+      - 'correcao/**'
     tags:
       - 'v*'
 
@@ -87,6 +88,48 @@ jobs:
 
       - name: Testes Backend
         run: python -m pytest backendcombanco
+
+
+  # ============================================================
+  # GUIA DE INÍCIO: OS MESMOS PASSOS DO README
+  # ============================================================
+
+  compose:
+    name: Ligar pelo README
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    needs:
+      - frontend-tests
+      - backend-tests
+
+    steps:
+
+      - name: Baixar código
+        uses: actions/checkout@v5
+
+      - name: Preparar a configuração
+        run: |
+          cp backendcombanco/.env.example backendcombanco/.env.unificada
+          sed -i "s|^JWT_SECRET=.*|JWT_SECRET=$(openssl rand -hex 32)|" backendcombanco/.env.unificada
+          senha=$(openssl rand -hex 12)
+          echo "::add-mask::$senha"
+          echo "SENHA=$senha" >> "$GITHUB_ENV"
+          sed -i "s|^INITIAL_ADMIN_PASSWORD=.*|INITIAL_ADMIN_PASSWORD=$senha|" backendcombanco/.env.unificada
+
+      - name: Ligar com o Compose
+        run: docker compose -f backendcombanco/docker-compose.yml up -d --build --wait --wait-timeout 120
+
+      - name: Abrir a tela e entrar
+        run: |
+          curl -fsS http://localhost:18081/ | grep -q 'id="loginScreen"'
+          curl -fsS http://localhost:18081/api/health
+          chave=$(curl -fsS -d "username=admin@biblioteca.example.com" --data-urlencode "password=$SENHA" http://localhost:18081/api/auth/login | jq -r .access_token)
+          curl -fsS -H "Authorization: Bearer $chave" http://localhost:18081/api/auth/me | jq -e '.perfil == "ADMIN"'
+
+      - name: Registro em caso de falha
+        if: failure()
+        run: docker compose -f backendcombanco/docker-compose.yml logs --tail 50
 
 
   # ============================================================
