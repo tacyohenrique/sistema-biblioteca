@@ -1,5 +1,11 @@
+import pytest
+from datetime import date, timedelta
+from uuid import uuid4
+
 from fastapi.testclient import TestClient
 from app.main import app
+from app.database import SessionLocal
+from app.models import Emprestimo
 
 
 # ============================================================
@@ -235,10 +241,10 @@ def test_login_and_basic_library_flow():
         # 9. DEVOLUÇÃO DO EXEMPLAR
         # ====================================================
 
-        # Realiza a devolução do empréstimo.
+        # A equipe confirma a devolução do empréstimo.
         returned = client.post(
             f"/emprestimos/{loan.json()['id']}/devolver",
-            headers=reader_headers
+            headers=headers
         )
 
         # A devolução deve retornar HTTP 200.
@@ -352,3 +358,138 @@ def test_cadastro_atomico_livro_e_exemplares():
         assert livro["quantidade"] == livro["disponiveis"] == 3
         exemplares = client.get(f"/livros/{livro['id']}/exemplares", headers=headers).json()
         assert len(exemplares) == len({item["tombo"] for item in exemplares}) == 3
+
+
+@pytest.mark.parametrize(
+    ("perfil", "permitidos"),
+    [
+        ("ADMIN", {"ADMIN", "BIBLIOTECARIO", "LEITOR"}),
+        ("BIBLIOTECARIO", {"LEITOR"}),
+        ("LEITOR", set()),
+    ],
+)
+def test_cadastro_por_perfil(perfil, permitidos):
+    with TestClient(app) as client:
+        def login(email):
+            resposta = client.post("/auth/login", data={"username": email, "password": "senha123"})
+            assert resposta.status_code == 200
+            return {"Authorization": f"Bearer {resposta.json()['access_token']}"}
+
+        admin = login("admin@test.example.com")
+        autor = admin
+        if perfil != "ADMIN":
+            email = f"{uuid4().hex}@example.com"
+            cadastro = client.post("/usuarios", headers=admin, json={
+                "nome": "Conta de teste", "email": email, "senha": "senha123", "perfil": perfil,
+            })
+            assert cadastro.status_code == 201
+            autor = login(email)
+
+        for destino in ("LEITOR", "BIBLIOTECARIO", "ADMIN"):
+            email = f"{uuid4().hex}@example.com"
+            resposta = client.post("/usuarios", headers=autor, json={
+                "nome": "Novo usuário", "email": email, "senha": "senha123", "perfil": destino,
+            })
+            if destino in permitidos:
+                assert resposta.status_code == 201
+                assert resposta.json()["perfil"] == destino
+            else:
+                assert resposta.status_code == 403
+                assert client.post("/auth/login", data={"username": email, "password": "senha123"}).status_code == 401
+
+
+@pytest.mark.parametrize("perfil_equipe", ["ADMIN", "BIBLIOTECARIO"])
+def test_baixa_de_emprestimo_e_multa(perfil_equipe):
+    with TestClient(app) as client:
+        def login(email):
+            resposta = client.post("/auth/login", data={"username": email, "password": "senha123"})
+            assert resposta.status_code == 200
+            return {"Authorization": f"Bearer {resposta.json()['access_token']}"}
+
+        admin = login("admin@test.example.com")
+        def criar_conta(perfil):
+            email = f"{uuid4().hex}@example.com"
+            resposta = client.post("/usuarios", headers=admin, json={
+                "nome": "Conta de teste", "email": email, "senha": "senha123", "perfil": perfil,
+            })
+            assert resposta.status_code == 201
+            return login(email)
+
+        equipe = admin if perfil_equipe == "ADMIN" else criar_conta(perfil_equipe)
+        leitor = criar_conta("LEITOR")
+        codigo = uuid4().hex
+        categoria = client.post("/categorias", headers=admin, json={"nome": codigo}).json()
+        livro = client.post("/livros", headers=admin, json={
+            "titulo": "Livro de teste", "autor": "Autor", "categoria_id": categoria["id"],
+        }).json()
+        exemplar = client.post(f"/livros/{livro['id']}/exemplares", headers=admin, json={"tombo": codigo}).json()
+        emprestimo = client.post("/emprestimos", headers=leitor, json={"exemplar_id": exemplar["id"]})
+        assert emprestimo.status_code == 201
+        id_emprestimo = emprestimo.json()["id"]
+        with SessionLocal() as db:
+            db.get(Emprestimo, id_emprestimo).data_prevista_devolucao = date.today() - timedelta(days=21)
+            db.commit()
+
+        devolucao = f"/emprestimos/{id_emprestimo}/devolver"
+        assert client.post(devolucao, headers=leitor).status_code == 403
+        assert client.get("/emprestimos/me", headers=leitor).json()[0]["status"] == "ATIVO"
+        assert client.post(devolucao, headers=equipe).json()["status"] == "DEVOLVIDO"
+        multa = client.get("/multas/me", headers=leitor).json()[0]
+        assert multa["emprestimo_id"] == id_emprestimo
+        pagamento = f"/multas/{multa['id']}/pagar"
+        assert client.post(pagamento, headers=leitor).status_code == 403
+        assert client.get("/multas/me", headers=leitor).json()[0]["status"] == "PENDENTE"
+        assert client.post(pagamento, headers=equipe).json()["status"] == "PAGA"
+        assert client.get("/multas/me", headers=leitor).json()[0]["status"] == "PAGA"
+
+
+def test_validacao_cadastro_bb025():
+    from datetime import date
+
+    with TestClient(app) as client:
+        login = client.post("/auth/login", data={"username": " ADMIN@TEST.EXAMPLE.COM ", "password": "senha123"})
+        assert login.status_code == 200
+        headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
+
+        def enviar(rota, dados):
+            return client.post(rota, headers=headers, json=dados)
+
+        categoria = enviar("/categorias", {"nome": "  Romance BB025  "})
+        assert categoria.status_code == 201
+        assert categoria.json()["nome"] == "Romance BB025"
+        assert enviar("/categorias", {"nome": "romance bb025"}).status_code == 409
+        assert enviar("/categorias", {"nome": "  "}).status_code == 422
+        assert enviar("/categorias", {"nome": "Álbum BB025"}).status_code == 201
+        assert enviar("/categorias", {"nome": "álbum bb025"}).status_code == 409
+        dados = {"titulo": "  Livro  ", "autor": "  Autora  ", "categoria_id": categoria.json()["id"]}
+        for campo, valor in [
+            ("titulo", ""), ("titulo", " " * 3), ("titulo", "A" * 5000),
+            ("autor", "  "), ("autor", "A" * 181),
+            ("ano_publicacao", -5), ("ano_publicacao", date.today().year + 2),
+            ("ano_publicacao", 99999),
+        ]:
+            resposta = enviar("/livros", {**dados, campo: valor})
+            assert resposta.status_code == 422
+            mensagem = resposta.json()["detail"][0]["msg"]
+            assert campo in mensagem and ("mínimo" in mensagem or "máximo" in mensagem)
+        for campo in ("titulo", "autor"):
+            resposta = enviar("/livros", {k: v for k, v in dados.items() if k != campo})
+            assert resposta.status_code == 422
+            assert "obrigatório" in resposta.json()["detail"][0]["msg"]
+        livro = enviar("/livros", dados)
+        assert livro.status_code == 201
+        assert livro.json()["titulo"] == "Livro" and livro.json()["autor"] == "Autora"
+        limite = enviar("/livros", {**dados, "titulo": "A"*200, "autor": "B"*180, "ano_publicacao": 1450})
+        assert limite.status_code == 201
+        lote = {"titulo": "Livro", "autor": "Autora", "categoria": "ROMANCE BB025", "quantidade": 2}
+        assert enviar("/livros/cadastro", {**lote, "ano_publicacao": -5}).status_code == 422
+        assert enviar("/livros/cadastro", lote).json()["categoria_id"] == categoria.json()["id"]
+        usuario = {"nome": "  Leitor  ", "email": "  BB025@example.com  ", "senha": "senha123"}
+        novo = enviar("/usuarios", usuario)
+        assert novo.status_code == 201
+        assert novo.json()["nome"] == "Leitor" and novo.json()["email"] == "bb025@example.com"
+        assert enviar("/usuarios", {**usuario, "email": "BB025@EXAMPLE.COM"}).status_code == 409
+        invalido = enviar("/usuarios", {**usuario, "email": "invalido"})
+        assert invalido.status_code == 422
+        assert "e-mail válido" in invalido.json()["detail"][0]["msg"]
+        assert "senha123" not in invalido.text
