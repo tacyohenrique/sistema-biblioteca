@@ -135,6 +135,14 @@
           <div><h3>Empréstimos</h3><span>Consulte os empréstimos registrados pela API</span></div>
           <span id="activeLoansCount" class="badge available">0 ativo(s)</span>
         </div>
+        <label class="loan-filter" for="loanFilter">Mostrar
+          <select id="loanFilter">
+            <option value="">Todos os empréstimos</option>
+            <option value="ATIVO">Ativos</option>
+            <option value="ATRASADO">Atrasados</option>
+            <option value="DEVOLVIDO">Devolvidos</option>
+          </select>
+        </label>
         <div id="loansList" class="list-card"></div>
       </section>
 
