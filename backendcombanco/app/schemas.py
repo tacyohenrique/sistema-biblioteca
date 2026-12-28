@@ -1,5 +1,6 @@
 from datetime import date, datetime
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from typing import Annotated
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, StringConstraints, field_validator
 from .models import Perfil, StatusExemplar, StatusEmprestimo, StatusReserva, StatusMulta
 
 
@@ -19,6 +20,18 @@ class UsuarioCreate(BaseModel):
     senha: str = Field(min_length=6)
     perfil: Perfil = Perfil.LEITOR
 
+    @field_validator("nome", "email", mode="before")
+    @classmethod
+    def limpar_campos(cls, value):
+        return value.strip() if isinstance(value, str) else value
+
+    @field_validator("email")
+    @classmethod
+    def normalizar_email(cls, value: str) -> str:
+        if len(value) > 180:
+            raise ValueError("O e-mail deve ter no máximo 180 caracteres.")
+        return value.lower()
+
 
 class UsuarioOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -29,8 +42,11 @@ class UsuarioOut(BaseModel):
     ativo: bool
 
 
+NomeCategoria = Annotated[str, StringConstraints(strip_whitespace=True, min_length=2, max_length=100)]
+
+
 class CategoriaCreate(BaseModel):
-    nome: str = Field(min_length=2, max_length=100)
+    nome: NomeCategoria
 
 
 class CategoriaOut(CategoriaCreate):
@@ -38,20 +54,21 @@ class CategoriaOut(CategoriaCreate):
     id: int
 
 
-class LivroCreate(BaseModel):
-    titulo: str
-    autor: str
-    isbn: str | None = None
-    editora: str | None = None
-    ano_publicacao: int | None = None
-    categoria_id: int
-
-
-class CadastroLivro(BaseModel):
+class DadosLivro(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
     titulo: str = Field(min_length=1, max_length=200)
     autor: str = Field(min_length=1, max_length=180)
-    categoria: str = Field(min_length=2, max_length=100)
+    ano_publicacao: int | None = Field(default=None, ge=1450, le=date.today().year + 1)
+
+
+class LivroCreate(DadosLivro):
+    isbn: str | None = Field(default=None, max_length=30)
+    editora: str | None = Field(default=None, max_length=150)
+    categoria_id: int
+
+
+class CadastroLivro(DadosLivro):
+    categoria: NomeCategoria
     quantidade: int = Field(ge=1, le=1000)
 
 

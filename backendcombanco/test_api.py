@@ -424,3 +424,55 @@ def test_cadastro_atomico_livro_e_exemplares():
         assert livro["quantidade"] == livro["disponiveis"] == 3
         exemplares = client.get(f"/livros/{livro['id']}/exemplares", headers=headers).json()
         assert len(exemplares) == len({item["tombo"] for item in exemplares}) == 3
+
+
+def test_validacao_cadastro_bb025():
+    from datetime import date
+
+    with TestClient(app) as client:
+        login = client.post("/auth/login", data={"username": " ADMIN@TEST.EXAMPLE.COM ", "password": "senha123"})
+        assert login.status_code == 200
+        headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
+
+        def enviar(rota, dados):
+            return client.post(rota, headers=headers, json=dados)
+
+        categoria = enviar("/categorias", {"nome": "  Romance BB025  "})
+        assert categoria.status_code == 201
+        assert categoria.json()["nome"] == "Romance BB025"
+        assert enviar("/categorias", {"nome": "romance bb025"}).status_code == 409
+        assert enviar("/categorias", {"nome": "  "}).status_code == 422
+        assert enviar("/categorias", {"nome": "Álbum BB025"}).status_code == 201
+        assert enviar("/categorias", {"nome": "álbum bb025"}).status_code == 409
+        dados = {"titulo": "  Livro  ", "autor": "  Autora  ", "categoria_id": categoria.json()["id"]}
+        for campo, valor in [
+            ("titulo", ""), ("titulo", " " * 3), ("titulo", "A" * 5000),
+            ("autor", "  "), ("autor", "A" * 181),
+            ("ano_publicacao", -5), ("ano_publicacao", date.today().year + 2),
+            ("ano_publicacao", 99999),
+        ]:
+            resposta = enviar("/livros", {**dados, campo: valor})
+            assert resposta.status_code == 422
+            mensagem = resposta.json()["detail"][0]["msg"]
+            assert campo in mensagem and ("mínimo" in mensagem or "máximo" in mensagem)
+        for campo in ("titulo", "autor"):
+            resposta = enviar("/livros", {k: v for k, v in dados.items() if k != campo})
+            assert resposta.status_code == 422
+            assert "obrigatório" in resposta.json()["detail"][0]["msg"]
+        livro = enviar("/livros", dados)
+        assert livro.status_code == 201
+        assert livro.json()["titulo"] == "Livro" and livro.json()["autor"] == "Autora"
+        limite = enviar("/livros", {**dados, "titulo": "A"*200, "autor": "B"*180, "ano_publicacao": 1450})
+        assert limite.status_code == 201
+        lote = {"titulo": "Livro", "autor": "Autora", "categoria": "ROMANCE BB025", "quantidade": 2}
+        assert enviar("/livros/cadastro", {**lote, "ano_publicacao": -5}).status_code == 422
+        assert enviar("/livros/cadastro", lote).json()["categoria_id"] == categoria.json()["id"]
+        usuario = {"nome": "  Leitor  ", "email": "  BB025@example.com  ", "senha": "senha123"}
+        novo = enviar("/usuarios", usuario)
+        assert novo.status_code == 201
+        assert novo.json()["nome"] == "Leitor" and novo.json()["email"] == "bb025@example.com"
+        assert enviar("/usuarios", {**usuario, "email": "BB025@EXAMPLE.COM"}).status_code == 409
+        invalido = enviar("/usuarios", {**usuario, "email": "invalido"})
+        assert invalido.status_code == 422
+        assert "e-mail válido" in invalido.json()["detail"][0]["msg"]
+        assert "senha123" not in invalido.text
