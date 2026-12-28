@@ -105,24 +105,48 @@ function renderLoanStudentOptions() {
   select.innerHTML = `<option value="">Selecione o aluno</option>${students.map((student) => `<option value="${student.id}">${escapeHtml(student.nome)} — ${escapeHtml(student.email)}</option>`).join("")}`;
 }
 
+function formatLoanDate(value) {
+  return value ? value.split("-").reverse().join("/") : "-";
+}
+
 function renderLoans() {
   const container = $("#loansList");
-  const activeLoans = loans.filter((loan) => loan.status === "ATIVO");
-  $("#activeLoansCount").textContent = `${activeLoans.length} ativo(s)`;
-  if (!loans.length) {
-    container.innerHTML = `<div class="empty-state"><strong>Nenhum empréstimo registrado.</strong><p>Os novos empréstimos aparecerão aqui.</p></div>`;
+  const filter = $("#loanFilter").value;
+  const now = new Date();
+  const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+  const rows = loans.map((loan) => {
+    const active = loan.status === "ATIVO";
+    const due = Date.parse(loan.data_prevista_devolucao);
+    const overdue = active && due < today ? (today - due) / 86400000 : 0;
+    return { loan, active, overdue };
+  });
+  $("#activeLoansCount").textContent = `${rows.filter((row) => row.active).length} ativo(s)`;
+  const visible = rows.filter(({ loan, overdue }) =>
+    !filter || (filter === "ATRASADO" ? overdue > 0 : loan.status === filter)
+  ).sort((a, b) => b.overdue - a.overdue);
+  if (!visible.length) {
+    container.innerHTML = '<div class="empty-state"><strong>Nenhum empréstimo encontrado.</strong></div>';
     return;
   }
-  container.innerHTML = loans.map((loan) => {
-    const exemplar = loan.exemplar_id;
+  container.innerHTML = visible.map(({ loan, active, overdue }) => {
     const book = books.find((item) => item.id === loan._livroId);
     const student = students.find((item) => item.id === loan.usuario_id);
-    const active = loan.status === "ATIVO";
-    const date = loan.data_emprestimo ? new Date(`${loan.data_emprestimo}T00:00:00`).toLocaleDateString("pt-BR") : "-";
-    return `<div class="loan-row"><div><strong>${escapeHtml(book?.title || `Exemplar #${exemplar}`)}</strong><span>${escapeHtml(student?.nome || `Usuário #${loan.usuario_id}`)} · ${date} · devolução ${escapeHtml(loan.data_prevista_devolucao || "-")}</span></div><div style="display:flex;gap:8px;align-items:center"><span class="badge ${active ? "available" : "unavailable"}">${active ? "Ativo" : escapeHtml(loan.status)}</span>${active && currentUser?.perfil !== "LEITOR" ? `<button class="text-btn return-loan" data-id="${loan.id}">Devolver</button>` : ""}</div></div>`;
+    const reader = currentUser?.perfil === "LEITOR";
+    const name = reader ? "" : `${escapeHtml(student?.nome || `Usuário #${loan.usuario_id}`)} · `;
+    const status = overdue ? `Atrasado há ${overdue} ${overdue === 1 ? "dia" : "dias"}` : active ? "Ativo" : "Devolvido";
+    const badge = overdue ? "unavailable" : active ? "available" : "returned";
+    const action = active && !reader ? `<button class="text-btn return-loan" data-id="${loan.id}">Devolver</button>` : "";
+    return `<div class="loan-row">
+      <div><strong>${escapeHtml(book?.title || `Exemplar #${loan.exemplar_id}`)}</strong>
+        <span>${name}${formatLoanDate(loan.data_emprestimo)} · devolução prevista ${formatLoanDate(loan.data_prevista_devolucao)}</span>
+      </div>
+      <div class="loan-actions"><span class="badge ${badge}">${status}</span>${action}</div>
+    </div>`;
   }).join("");
   $$(".return-loan").forEach((button) => button.addEventListener("click", () => returnLoan(Number(button.dataset.id), button)));
 }
+
+$("#loanFilter").addEventListener("change", renderLoans);
 
 async function updateStats() {
   if (currentUser?.perfil === "LEITOR") {
@@ -150,6 +174,7 @@ async function loadStudents() {
   students = data.filter((user) => user.perfil === "LEITOR");
   renderStudents();
   renderLoanStudentOptions();
+  renderLoans();
 }
 
 async function loadLoans() {
@@ -176,6 +201,7 @@ async function refreshData() {
 async function loadCurrentUser() {
   currentUser = await api("/auth/me");
   const reader = currentUser.perfil === "LEITOR";
+  $("#loanFilter").value = "";
   $$("[data-page='livros'], [data-page='alunos'], [data-page-jump='livros']").forEach((button) => button.classList.toggle("hidden", reader));
   showPage("dashboard");
   $("#userEmail").textContent = currentUser.email;
