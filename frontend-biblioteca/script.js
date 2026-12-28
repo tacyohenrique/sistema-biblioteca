@@ -121,7 +121,7 @@ function renderLoans() {
     const date = loan.data_emprestimo ? new Date(`${loan.data_emprestimo}T00:00:00`).toLocaleDateString("pt-BR") : "-";
     return `<div class="loan-row"><div><strong>${escapeHtml(book?.title || `Exemplar #${exemplar}`)}</strong><span>${escapeHtml(student?.nome || `Usuário #${loan.usuario_id}`)} · ${date} · devolução ${escapeHtml(loan.data_prevista_devolucao || "-")}</span></div><div style="display:flex;gap:8px;align-items:center"><span class="badge ${active ? "available" : "unavailable"}">${active ? "Ativo" : escapeHtml(loan.status)}</span>${active && currentUser?.perfil !== "LEITOR" ? `<button class="text-btn return-loan" data-id="${loan.id}">Devolver</button>` : ""}</div></div>`;
   }).join("");
-  $$(".return-loan").forEach((button) => button.addEventListener("click", () => returnLoan(Number(button.dataset.id))));
+  $$(".return-loan").forEach((button) => button.addEventListener("click", () => returnLoan(Number(button.dataset.id), button)));
 }
 
 async function updateStats() {
@@ -194,10 +194,25 @@ function openBook(id) {
   }
 }
 
+async function withPendingButton(button, label, action) {
+  if (button.disabled) return;
+  const original = button.textContent;
+  button.disabled = true;
+  button.textContent = label;
+  try {
+    await action();
+  } catch (error) {
+    toast(error.message, "error");
+  } finally {
+    button.textContent = original;
+    button.disabled = false;
+  }
+}
+
 async function registerLoan(bookId) {
   const studentId = Number($("#loanStudent").value);
   if (!studentId) return toast("Selecione um aluno.", "error");
-  try {
+  await withPendingButton($("#loanBtn"), "Registrando...", async () => {
     const exemplars = await api(`/livros/${bookId}/exemplares`);
     const exemplar = exemplars.find((item) => item.status === "DISPONIVEL");
     if (!exemplar) throw new Error("Nenhum exemplar disponível.");
@@ -205,15 +220,15 @@ async function registerLoan(bookId) {
     $("#bookModal").classList.add("hidden");
     toast("Empréstimo registrado com sucesso!", "success");
     await refreshData();
-  } catch (error) { toast(error.message, "error"); }
+  });
 }
 
-async function returnLoan(id) {
-  try {
+async function returnLoan(id, button) {
+  await withPendingButton(button, "Devolvendo...", async () => {
     await api(`/emprestimos/${id}/devolver`, { method: "POST" });
     toast("Livro devolvido com sucesso!", "success");
     await refreshData();
-  } catch (error) { toast(error.message, "error"); }
+  });
 }
 
 function showPage(page) {
@@ -266,21 +281,31 @@ $("#bookForm").addEventListener("submit", async (event) => {
   const quantity = Number($("#bookQty").value);
   const categoryName = $("#bookCategory").value.trim();
   if (!$("#bookTitle").value.trim() || !$("#bookAuthor").value.trim() || !categoryName || quantity < 1) return toast("Preencha corretamente os campos obrigatórios.", "error");
-  try {
-    let category = (await api("/categorias")).find((item) => item.nome.toLowerCase() === categoryName.toLowerCase());
-    if (!category) category = await api("/categorias", { method: "POST", body: JSON.stringify({ nome: categoryName }) });
-    const book = await api("/livros", { method: "POST", body: JSON.stringify({ titulo: $("#bookTitle").value.trim(), autor: $("#bookAuthor").value.trim(), categoria_id: category.id }) });
-    for (let i = 1; i <= quantity; i++) await api(`/livros/${book.id}/exemplares`, { method: "POST", body: JSON.stringify({ tombo: `L${book.id}-${String(i).padStart(3, "0")}` }) });
-    event.target.reset(); $("#bookQty").value = 1; toast("Livro e exemplares cadastrados com sucesso!", "success"); await refreshData(); showPage("catalogo");
-  } catch (error) { toast(error.message, "error"); }
+  const form = event.currentTarget;
+  const payload = {
+    titulo: $("#bookTitle").value.trim(), autor: $("#bookAuthor").value.trim(),
+    categoria: categoryName, quantidade: quantity,
+  };
+  await withPendingButton(form.querySelector("button[type=submit]"), "Cadastrando...", async () => {
+    await api("/livros/cadastro", { method: "POST", body: JSON.stringify(payload) });
+    form.reset();
+    toast("Livro e exemplares cadastrados com sucesso!", "success");
+    await refreshData();
+    showPage("catalogo");
+  });
 });
 
 $("#studentForm").addEventListener("submit", async (event) => {
   event.preventDefault();
+  const form = event.currentTarget;
   const payload = { nome: $("#studentName").value.trim(), email: $("#studentEmail").value.trim(), senha: $("#studentPassword").value, perfil: "LEITOR" };
   if (payload.senha.length < 6) return toast("A senha do aluno deve ter pelo menos 6 caracteres.", "error");
-  try { await api("/usuarios", { method: "POST", body: JSON.stringify(payload) }); event.target.reset(); toast("Aluno cadastrado com sucesso!", "success"); await refreshData(); }
-  catch (error) { toast(error.message, "error"); }
+  await withPendingButton(form.querySelector("button[type=submit]"), "Cadastrando...", async () => {
+    await api("/usuarios", { method: "POST", body: JSON.stringify(payload) });
+    form.reset();
+    toast("Aluno cadastrado com sucesso!", "success");
+    await refreshData();
+  });
 });
 
 $("#closeModal").onclick = () => $("#bookModal").classList.add("hidden");

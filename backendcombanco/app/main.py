@@ -6,6 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import select, func
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
+from sqlalchemy.exc import IntegrityError
 from .config import settings
 from .database import engine, get_db
 from .models import Base, Usuario, Perfil, Categoria, Livro, Exemplar, StatusExemplar, Emprestimo, StatusEmprestimo, Reserva, StatusReserva, Multa, StatusMulta
@@ -143,6 +144,37 @@ def criar_livro(data: LivroCreate, db: Session = Depends(get_db), _=Depends(requ
         "categoria_nome": livro.categoria.nome,
         "quantidade": 0, "disponiveis": 0
     }
+
+
+@app.post("/livros/cadastro", response_model=LivroOut, status_code=201)
+def cadastrar_livro_com_exemplares(
+    data: CadastroLivro,
+    db: Session = Depends(get_db),
+    _=Depends(require_roles(Perfil.ADMIN, Perfil.BIBLIOTECARIO)),
+):
+    try:
+        categoria = db.scalar(select(Categoria).where(func.lower(Categoria.nome) == data.categoria.lower()))
+        if categoria is None:
+            categoria = Categoria(nome=data.categoria)
+        livro = Livro(titulo=data.titulo, autor=data.autor, categoria=categoria)
+        db.add(livro)
+        db.flush()
+        livro.exemplares = [
+            Exemplar(tombo=f"L{livro.id}-{numero:03d}")
+            for numero in range(1, data.quantidade + 1)
+        ]
+        db.commit()
+    except IntegrityError as error:
+        db.rollback()
+        raise HTTPException(409, "Conflito no cadastro. Confira a categoria e os tombos.") from error
+    except Exception:
+        db.rollback()
+        raise
+    return LivroOut(
+        id=livro.id, titulo=livro.titulo, autor=livro.autor,
+        categoria_id=livro.categoria_id, categoria_nome=categoria.nome,
+        quantidade=data.quantidade, disponiveis=data.quantidade,
+    )
 
 
 @app.get("/livros", response_model=list[LivroOut])
