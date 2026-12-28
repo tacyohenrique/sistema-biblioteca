@@ -47,6 +47,14 @@ class LivroCreate(BaseModel):
     categoria_id: int
 
 
+class CadastroLivro(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+    titulo: str = Field(min_length=1, max_length=200)
+    autor: str = Field(min_length=1, max_length=180)
+    categoria: str = Field(min_length=2, max_length=100)
+    quantidade: int = Field(ge=1, le=1000)
+
+
 class LivroOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: int

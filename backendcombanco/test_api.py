@@ -387,3 +387,40 @@ def test_admin_login_and_profile():
         profile = client.get("/auth/me", headers={"Authorization": "Bearer " + response.json()["access_token"]})
         assert profile.status_code == 200
         assert profile.json()["email"] == "admin@test.example.com"
+
+
+def test_cadastro_atomico_livro_e_exemplares():
+    from app.database import engine
+
+    with TestClient(app) as client:
+        login = client.post("/auth/login", data={"username": "admin@test.example.com", "password": "senha123"})
+        headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
+        payload = {"titulo": "Cadastro em lote", "autor": "Autora", "categoria": "Lote de teste", "quantidade": 3}
+
+        # O SQLite grava o primeiro exemplar antes de rejeitar o segundo.
+        with engine.begin() as conn:
+            conn.exec_driver_sql("""
+                CREATE TRIGGER falha_exemplar BEFORE INSERT ON EXEMPLAR
+                WHEN NEW.tombo LIKE '%-002'
+                BEGIN SELECT RAISE(ABORT, 'falha simulada'); END
+            """)
+        try:
+            falha = client.post("/livros/cadastro", headers=headers, json=payload)
+        finally:
+            with engine.begin() as conn:
+                conn.exec_driver_sql("DROP TRIGGER falha_exemplar")
+        with engine.connect() as conn:
+            assert conn.exec_driver_sql("SELECT count(*) FROM EXEMPLAR WHERE livro_id NOT IN (SELECT id FROM LIVRO)").scalar_one() == 0
+        assert falha.status_code == 409
+        assert not any(livro["titulo"] == payload["titulo"] for livro in client.get("/livros", headers=headers).json())
+        assert not any(cat["nome"] == payload["categoria"] for cat in client.get("/categorias", headers=headers).json())
+
+        for quantidade in [0, 1001, 1.5]:
+            invalido = client.post("/livros/cadastro", headers=headers, json={**payload, "quantidade": quantidade})
+            assert invalido.status_code == 422
+        resposta = client.post("/livros/cadastro", headers=headers, json=payload)
+        assert resposta.status_code == 201
+        livro = resposta.json()
+        assert livro["quantidade"] == livro["disponiveis"] == 3
+        exemplares = client.get(f"/livros/{livro['id']}/exemplares", headers=headers).json()
+        assert len(exemplares) == len({item["tombo"] for item in exemplares}) == 3
