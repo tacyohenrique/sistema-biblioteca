@@ -269,12 +269,14 @@ def listar_emprestimos(db: Session = Depends(get_db), _=Depends(require_roles(Pe
 
 
 @app.post("/emprestimos/{emprestimo_id}/devolver", response_model=EmprestimoOut)
-def devolver(emprestimo_id: int, db: Session = Depends(get_db), user: Usuario = Depends(current_user)):
+def devolver(
+    emprestimo_id: int,
+    db: Session = Depends(get_db),
+    _=Depends(require_roles(Perfil.ADMIN, Perfil.BIBLIOTECARIO)),
+):
     emp = db.get(Emprestimo, emprestimo_id)
     if not emp:
         raise HTTPException(404, "Empréstimo não encontrado")
-    if user.perfil == Perfil.LEITOR and emp.usuario_id != user.id:
-        raise HTTPException(403, "Sem permissão")
     if emp.status != StatusEmprestimo.ATIVO:
         raise HTTPException(409, "Empréstimo já devolvido")
 
@@ -360,12 +362,14 @@ def minhas_multas(db: Session = Depends(get_db), user: Usuario = Depends(current
 
 
 @app.post("/multas/{multa_id}/pagar", response_model=MultaOut)
-def pagar_multa(multa_id: int, db: Session = Depends(get_db), user: Usuario = Depends(current_user)):
+def pagar_multa(
+    multa_id: int,
+    db: Session = Depends(get_db),
+    _=Depends(require_roles(Perfil.ADMIN, Perfil.BIBLIOTECARIO)),
+):
     multa = db.get(Multa, multa_id)
     if not multa:
         raise HTTPException(404, "Multa não encontrada")
-    if user.perfil == Perfil.LEITOR and multa.emprestimo.usuario_id != user.id:
-        raise HTTPException(403, "Sem permissão")
     multa.status = StatusMulta.PAGA
     db.commit()
     db.refresh(multa)
