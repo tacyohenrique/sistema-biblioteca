@@ -94,7 +94,13 @@ def auth_me(user: Usuario = Depends(current_user)):
 
 
 @app.post("/usuarios", response_model=UsuarioOut, status_code=201)
-def criar_usuario(data: UsuarioCreate, db: Session = Depends(get_db), _=Depends(require_roles(Perfil.ADMIN, Perfil.BIBLIOTECARIO))):
+def criar_usuario(
+    data: UsuarioCreate,
+    db: Session = Depends(get_db),
+    autor: Usuario = Depends(require_roles(Perfil.ADMIN, Perfil.BIBLIOTECARIO)),
+):
+    if autor.perfil != Perfil.ADMIN and data.perfil != Perfil.LEITOR:
+        raise HTTPException(403, "Só administradores podem cadastrar contas da equipe")
     if db.scalar(select(Usuario).where(Usuario.email == data.email)):
         raise HTTPException(409, "Email já cadastrado")
     user = Usuario(
