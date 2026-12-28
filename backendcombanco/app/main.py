@@ -1,6 +1,8 @@
 from contextlib import asynccontextmanager
 from datetime import date, timedelta, datetime
-from fastapi import FastAPI, Depends, HTTPException, Query
+from fastapi import FastAPI, Depends, HTTPException, Query, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 from fastapi.security import OAuth2PasswordRequestForm
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import select, func
@@ -60,6 +62,37 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title=settings.app_name, version=settings.app_version, root_path=settings.api_root_path, lifespan=lifespan)
 
+@app.exception_handler(RequestValidationError)
+async def erro_validacao(request: Request, exc: RequestValidationError):
+    # Mantém o formato da API e evita devolver dados sensíveis do formulário.
+    mensagens = []
+    for erro in exc.errors():
+        campo = erro["loc"][-1]
+        limite = erro.get("ctx", {})
+        textos = {
+            "missing": "campo obrigatório",
+            "string_too_short": f"mínimo de {limite.get('min_length')} caracteres",
+            "string_too_long": f"máximo de {limite.get('max_length')} caracteres",
+            "greater_than_equal": f"valor mínimo de {limite.get('ge')}",
+            "less_than_equal": f"valor máximo de {limite.get('le')}",
+            "int_parsing": "informe um número inteiro",
+            "int_from_float": "informe um número inteiro",
+            "value_error": "valor inválido",
+        }
+        mensagem = textos.get(erro["type"], "valor inválido")
+        if campo == "email":
+            mensagem = "informe um e-mail válido de até 180 caracteres"
+        mensagens.append({"loc": erro["loc"], "type": erro["type"], "msg": f"{campo}: {mensagem}."})
+    return JSONResponse(status_code=422, content={"detail": mensagens})
+
+
+def buscar_categoria(db: Session, nome: str) -> Categoria | None:
+    # O lower() nativo do SQLite não reconhece todas as letras acentuadas.
+    if db.get_bind().dialect.name == "sqlite":
+        return next((cat for cat in db.scalars(select(Categoria)) if cat.nome.casefold() == nome.casefold()), None)
+    return db.scalar(select(Categoria).where(func.lower(Categoria.nome) == nome.lower()))
+
+
 origins = [x.strip() for x in settings.cors_origins.split(",") if x.strip()]
 app.add_middleware(
     CORSMiddleware,
@@ -82,7 +115,7 @@ def version():
 
 @app.post("/auth/login", response_model=TokenResponse)
 def login(data: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get_db)):
-    user = db.scalar(select(Usuario).where(Usuario.email == data.username))
+    user = db.scalar(select(Usuario).where(func.lower(Usuario.email) == data.username.strip().lower()))
     if not user or not verify_password(data.password, user.senha_hash):
         raise HTTPException(status_code=401, detail="Email ou senha inválidos")
     return TokenResponse(access_token=create_access_token(str(user.id)))
@@ -101,7 +134,7 @@ def criar_usuario(
 ):
     if autor.perfil != Perfil.ADMIN and data.perfil != Perfil.LEITOR:
         raise HTTPException(403, "Só administradores podem cadastrar contas da equipe")
-    if db.scalar(select(Usuario).where(Usuario.email == data.email)):
+    if db.scalar(select(Usuario).where(func.lower(Usuario.email) == data.email)):
         raise HTTPException(409, "Email já cadastrado")
     user = Usuario(
         nome=data.nome, email=data.email, senha_hash=hash_password(data.senha), perfil=data.perfil, ativo=True
@@ -119,7 +152,7 @@ def listar_usuarios(db: Session = Depends(get_db), _=Depends(require_roles(Perfi
 
 @app.post("/categorias", response_model=CategoriaOut, status_code=201)
 def criar_categoria(data: CategoriaCreate, db: Session = Depends(get_db), _=Depends(require_roles(Perfil.ADMIN, Perfil.BIBLIOTECARIO))):
-    if db.scalar(select(Categoria).where(Categoria.nome == data.nome)):
+    if buscar_categoria(db, data.nome):
         raise HTTPException(409, "Categoria já cadastrada")
     obj = Categoria(nome=data.nome)
     db.add(obj)
@@ -159,10 +192,10 @@ def cadastrar_livro_com_exemplares(
     _=Depends(require_roles(Perfil.ADMIN, Perfil.BIBLIOTECARIO)),
 ):
     try:
-        categoria = db.scalar(select(Categoria).where(func.lower(Categoria.nome) == data.categoria.lower()))
+        categoria = buscar_categoria(db, data.categoria)
         if categoria is None:
             categoria = Categoria(nome=data.categoria)
-        livro = Livro(titulo=data.titulo, autor=data.autor, categoria=categoria)
+        livro = Livro(titulo=data.titulo, autor=data.autor, ano_publicacao=data.ano_publicacao, categoria=categoria)
         db.add(livro)
         db.flush()
         livro.exemplares = [
