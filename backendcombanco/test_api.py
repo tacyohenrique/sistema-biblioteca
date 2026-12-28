@@ -5,6 +5,9 @@
 # Importa o módulo os para configurar variáveis de ambiente
 # e verificar/excluir o banco de dados utilizado nos testes.
 import os
+from uuid import uuid4
+
+import pytest
 
 
 # ============================================================
@@ -387,3 +390,41 @@ def test_admin_login_and_profile():
         profile = client.get("/auth/me", headers={"Authorization": "Bearer " + response.json()["access_token"]})
         assert profile.status_code == 200
         assert profile.json()["email"] == "admin@test.example.com"
+
+
+@pytest.mark.parametrize(
+    ("perfil", "permitidos"),
+    [
+        ("ADMIN", {"ADMIN", "BIBLIOTECARIO", "LEITOR"}),
+        ("BIBLIOTECARIO", {"LEITOR"}),
+        ("LEITOR", set()),
+    ],
+)
+def test_cadastro_por_perfil(perfil, permitidos):
+    with TestClient(app) as client:
+        def login(email):
+            resposta = client.post("/auth/login", data={"username": email, "password": "senha123"})
+            assert resposta.status_code == 200
+            return {"Authorization": f"Bearer {resposta.json()['access_token']}"}
+
+        admin = login("admin@test.example.com")
+        autor = admin
+        if perfil != "ADMIN":
+            email = f"{uuid4().hex}@example.com"
+            cadastro = client.post("/usuarios", headers=admin, json={
+                "nome": "Conta de teste", "email": email, "senha": "senha123", "perfil": perfil,
+            })
+            assert cadastro.status_code == 201
+            autor = login(email)
+
+        for destino in ("LEITOR", "BIBLIOTECARIO", "ADMIN"):
+            email = f"{uuid4().hex}@example.com"
+            resposta = client.post("/usuarios", headers=autor, json={
+                "nome": "Novo usuário", "email": email, "senha": "senha123", "perfil": destino,
+            })
+            if destino in permitidos:
+                assert resposta.status_code == 201
+                assert resposta.json()["perfil"] == destino
+            else:
+                assert resposta.status_code == 403
+                assert client.post("/auth/login", data={"username": email, "password": "senha123"}).status_code == 401
